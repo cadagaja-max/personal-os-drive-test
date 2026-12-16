@@ -1,0 +1,2 @@
+export const version='1.1';
+export function render(root){root.replaceChildren();const p=document.createElement('p');p.textContent='v1.1：基本機能に加えて新機能を搭載';const b=document.createElement('button');b.textContent='基本機能をテスト';const c=document.createElement('button');c.textContent='NEW 新機能をテスト';const out=document.createElement('p');b.onclick=()=>out.textContent='v1.1 基本機能：成功';c.onclick=()=>out.textContent='v1.1 新機能：成功';root.append(p,b,c,out);}
