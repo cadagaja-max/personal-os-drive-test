@@ -1,0 +1,634 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+AyihyFHQuYZjfNa5/ij16hAr+3hge4yUevyUfErQyc=' https://accounts.google.com/gsi/client; connect-src https://www.googleapis.com https://accounts.google.com; style-src 'unsafe-inline' https://accounts.google.com; frame-src https://accounts.google.com; img-src data:; base-uri 'none'; form-action 'none'"><title>PERSONAL OS · SYNC LINK v2.7.4</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c172b;color:#eef4ff;font:16px/1.7 system-ui,sans-serif}main{width:min(100%,740px);margin:auto;padding:28px 16px 70px}header,section,details{margin-bottom:18px}header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;letter-spacing:2px;font-weight:900}small,b,summary{color:#92c0ff}small{letter-spacing:1px;font-weight:700}section,details{border-radius:18px;border:1px solid #2c415e;padding:clamp(16px,4vw,26px);background:#15253d}h1,h2{line-height:1.4;margin:6px 0;font-size:23px}h2{font-size:19px}p{margin:10px 0;color:#bacbe2}button,summary,label{cursor:pointer}button{border:1px solid #5688ce;background:#2765bd;color:white;padding:12px 16px;font:inherit;font-weight:700;min-height:48px;border-radius:12px;margin:6px 5px 6px 0}button:active{transform:scale(.97)}button:disabled{opacity:.45;cursor:default}button.secondary{background:transparent}input{height:22px;width:22px;flex:none}label{display:flex;gap:10px;margin:12px 0}output{display:block;overflow-wrap:anywhere;color:#93e6cc;font-weight:bold;margin-top:10px}output.bad{color:#ffb3a8}#who{overflow-wrap:anywhere}ul{padding-left:21px;margin:8px 0}li{margin:5px 0}a{color:#9cc7ff}summary{font-weight:700}summary:focus-visible,button:focus-visible{outline:3px solid #ffe397}@media(max-width:500px){button{width:100%;margin-right:0}h1{font-size:21px}}
+input:not([type=checkbox]),select{width:100%;height:48px;background:#0b192d;color:inherit;border-radius:9px;border:1px solid #536986;font:inherit;padding:8px 12px;margin:6px 0 10px}
+label{display:block}input[type=checkbox]{vertical-align:middle}strong{font-size:1.2em;letter-spacing:1px;overflow-wrap:anywhere}#msg{position:sticky;top:0;z-index:2;background:#142841;padding:10px 14px;border-radius:12px;margin-bottom:14px;border-left:4px solid currentColor}section{overflow-wrap:anywhere}button:disabled{opacity:.52}ul{font-size:.94em}#secret{user-select:all}#meter{display:block;font-size:2rem;color:#86dfc1}details p{font-size:.96rem}summary{min-height:34px}#device{float:right;letter-spacing:0}
+#syncCard{background:#0e1e35;border:1px solid #344e70;padding:14px;margin:14px 0;border-radius:14px}#syncCard p{font-size:.94rem}#syncCard button{margin-top:12px}#syncCard output{font-size:.94rem}#intro details{padding:0;border:none;margin:14px 0 0}#msg{top:env(safe-area-inset-top)}#address{font-size:16px}#account{font-size:17px}
+#prefs{scroll-margin-top:100px}.row274{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,44px);align-items:center;gap:5px;border-radius:13px;background:#1b365b;padding:9px;margin:8px 0}.row274 span{font-size:clamp(13px,3.8vw,17px);font-weight:700}.row274 button,.tones button{margin:0;padding:0;width:100%;min-height:44px}.row274 button{font-size:21px;border-color:#ffffff38}.row274 [aria-pressed=true]{color:#ffd269;background:#0d1c3080}#apps274[data-tone="1"] .row274{background:#185348}#apps274[data-tone="2"] .row274{background:#733c38}.tones{display:grid;gap:7px;grid-template-columns:repeat(3,1fr)}#activeTone{display:grid;place-items:center;border-radius:12px;background:#264f79;color:white}#conflicts{padding:12px;border:1px solid #ffb691;border-radius:14px;margin-top:14px}#conflicts h3{color:#ffd1ac;margin:0}#conflicts button{display:block;width:100%;text-align:left;font-size:15px}#conflicts b{display:block;margin-top:12px}#meter{font-size:1.45rem}#syncCard{padding:10px}#syncInfo p{margin:4px 0}#syncInfo #siteCode{font-size:1rem}
+</style></head><body><main><header>PERSONAL OS <small>SYNC LINK　v2.7.4</small></header>
+<output id="msg" role="status">架空データ専用 · 未接続</output>
+<section id="intro"><small>01　このブラウザを確認</small><h1>アプリ設定の同期</h1><p>架空の３アプリと前回のカウントだけを使います。母艦の登録内容は読みません。登録済みの方はいつものブラウザで同じGoogleアカウントを選んでください。</p>
+<button id="test">自動テスト開始</button><output id="result"></output><details><summary>自動テストの内訳</summary><ul id="items"></ul></details></section>
+<section><small>02　Google Drive <span id="device"></span></small><h2 id="account">本人のアカウントで接続</h2><p id="hint"></p><button id="auth" disabled>認証の準備</button><button class="secondary" id="end" disabled>切断</button></section>
+<div id="area"></div>
+<details><summary>使い方・紛失時の手順</summary>
+<p>★はアプリごと、並び順とカードの色はそれぞれ１項目として扱います。矢印・星・色の操作はその都度テスト用Driveへ送信されます。件数は＋１の回数だけです。違う項目は両方残り、同じ項目に異なる案があると設定の編集が止まります。全端末で「最新を確認」し、１台で採用する案を選び、確認します。入れ違いで別の案が届いた場合は再度選択します。</p>
+<p>設定はv2.7.4の全端末で確認してください。旧版は設定を扱えないため、旧版で鍵を切り替えないでください。</p>
+<p>登録済みの３台は、新規登録せず自動同期ONを確認してください。OFFなら「自動同期をON」を押します。前版が開いていれば閉じてください。通信断から復帰すると自動で再確認します。安全停止の際は原因を確認し「最新を確認」を押してください。</p><p>① 初めての場合はアカウント選択後、新規登録のチェックを入れます。自分のアカウントを確認し、PCでグループを作成。復旧コードと作成後のグループ番号は紙などに控え、端末やチャットで共有しないでください。</p>
+<p>② iPhone・iPadで同じURLをいつも使うブラウザで開き、同じアカウントで接続。PCのグループ番号を入力して申請。申請画面の照合番号を、自分のPCで該当する端末欄に入力して承認します。知らない申請は承認しないでください。子端末で「承認を確認」を押します。</p>
+<p>③ 「＋１を送信」で１件追加。別の端末で「最新を確認」。反映前は追加せず再確認します。タブを閉じると切断されます。再接続後も同じブラウザの鍵を使います。ホーム画面起動とSafariは別の保存環境になる場合があります。</p>
+<p>④ 機種変更・紛失時は管理PCで「鍵を切り替える」。管理PCも失った場合は新PCで「復旧コードから引き継ぐ」。他の端末の操作を止め、最新の合計を確認してから、別のグループにカウントを引き継ぎます。旧端末に残る過去の内容は消せません。手元の端末は旧グループの終了を確認して新規申請。復旧コードとPCの両方を失うと復旧できません。</p>
+<p>検証用フォルダは「PERSONAL-SYNC-272-グループ番号」。非共有のマイドライブに新規作成します。既存ファイルの上書き・削除は行いません。端末制限は検証アプリ内の仕組みです。同じGoogleアカウントでのDrive直接操作や同一サイトの別スクリプトからの改変は防げません。鍵の保管はブラウザ依存です。実データには使用しないでください。OFFでは画面を離れると切断します。ONでは表示中30秒ごとに読取り、画面を離れると停止します。90秒以内の復帰で再確認します。操作中の中断・ページ終了・認証期限（最長15分）では切断します。送信は手動のみです。同じアカウントで再接続後に最新を確認してください。</p>
+</details></main><script>'use strict';
+(()=>{
+/** Portable PERSONAL SYNC laboratory model. No network, browser storage or credentials. */
+const FORMAT='personal-sync-lab-1';
+const ID=/^[A-Za-z0-9_-]{1,100}$/;
+const HEX=/^[a-f0-9]{64}$/;
+const MAX_BYTES=8*1024*1024, MAX_NODES=1000, MAX_PARENTS=2;
+const MAX_GRAPH_BYTES=64*1024*1024, MAX_SAFETY_BYTES=16*1024*1024, MAX_SAFETY=100;
+const utf8=new TextEncoder();
+const clone=x=>structuredClone(x);
+class SyncError extends Error {
+  constructor(code, message=code){ super(message); this.name='SyncError'; this.code=code; }
+}
+function require(ok,code,message){if(!ok)throw new SyncError(code,message);}
+const cmp=(a,b)=>a<b?-1:a>b?1:0;
+const badKey=new Set(['__proto__','prototype','constructor']);
+function canonical(x, depth=0){
+  require(depth<=64,'STOP_DATA','JSON階層が上限を超えています');
+  if(x===null||typeof x==='boolean'||typeof x==='string')return JSON.stringify(x);
+  if(typeof x==='number'){require(Number.isFinite(x),'STOP_DATA');return JSON.stringify(x);}
+  if(Array.isArray(x)){require(Object.keys(x).length===x.length,'STOP_DATA');return '['+Array.from(x,y=>canonical(y,depth+1)).join(',')+']';}
+  require(x&&typeof x==='object'&&[Object.prototype,null].includes(Object.getPrototypeOf(x)),'STOP_DATA');
+  const keys=Object.keys(x).sort(cmp);
+  require(keys.every(k=>!badKey.has(k)),'STOP_DATA');
+  return '{'+keys.map(k=>JSON.stringify(k)+':'+canonical(x[k],depth+1)).join(',')+'}';
+}
+
+const subtle=crypto.subtle;
+const aad=(ctx,epoch)=>utf8.encode(canonical(['personal-sync-sealed-lab-v1',ctx,epoch]));
+function valid(ctx,epoch){
+ require(ctx?.lab===true&&['account','app','vault','record'].every(k=>typeof ctx[k]==='string'&&ctx[k].length>0&&ctx[k].length<=100),'STOP_DATA');
+ require(Number.isSafeInteger(epoch)&&epoch>0,'STOP_DATA');
+}
+const newSealingKey=()=>subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+async function sealRecord(key,ctx,epoch,raw){
+ valid(ctx,epoch);require(typeof raw==='string'&&raw.length<=MAX_BYTES,'STOP_LIMIT');
+ const bytes=utf8.encode(raw);require(bytes.length<=MAX_BYTES,'STOP_LIMIT');
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const sealed=await subtle.encrypt({name:'AES-GCM',iv,additionalData:aad(ctx,epoch),tagLength:128},key,bytes);
+ return {epoch,iv,ciphertext:new Uint8Array(sealed)};
+}
+async function openRecord(key,ctx,box){
+ valid(ctx,box?.epoch);
+ require(box.iv instanceof Uint8Array&&box.iv.length===12&&box.ciphertext instanceof Uint8Array&&box.ciphertext.length>=16&&box.ciphertext.length<=MAX_BYTES+16,'STOP_DATA');
+ try{
+  const plain=await subtle.decrypt({name:'AES-GCM',iv:box.iv,additionalData:aad(ctx,box.epoch),tagLength:128},key,box.ciphertext);
+  return new TextDecoder('utf-8',{fatal:true}).decode(plain);
+ }catch{require(false,'STOP_HASH','暗号化された記録の確認に失敗しました');}
+}
+
+const $=id=>document.getElementById(id),base='https://www.googleapis.com',scope=base+'/auth/drive.file',api='/drive/v3/files',folderType='application/vnd.google-apps.folder';
+const live=location.origin==='https://cadagaja-max.github.io'&&location.pathname==='/personal-os-drive-test/sync-lab-274.html'&&top===self;
+const assert=(ok,msg='照合失敗')=>{if(!ok)throw Error(msg)};
+const validId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{5,160}$/.test(id);
+const roles=['PC','iPhone','iPad'],rand=()=>crypto.getRandomValues(new Uint8Array(16)),hex=a=>Array.from(a,n=>n.toString(16).padStart(2,'0')).join(''),b64=a=>btoa(String.fromCharCode(...a)),un=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0));
+const sha=async s=>hex(new Uint8Array(await subtle.digest('SHA-256',utf8.encode(s))));
+const aes=a=>subtle.importKey('raw',a,'AES-GCM',false,['encrypt','decrypt']);
+const pair=async()=>{const p=await subtle.generateKey({name:'ECDH',namedCurve:'P-256'},false,['deriveKey']);return {priv:p.privateKey,pub:b64(new Uint8Array(await subtle.exportKey('raw',p.publicKey)))}};
+async function link(priv,pub){
+ const key=await subtle.importKey('raw',un(pub),{name:'ECDH',namedCurve:'P-256'},false,[]);
+ return subtle.deriveKey({name:'ECDH',public:key},priv,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])
+}
+const code=async s=>(await sha(s)).slice(0,12),clean=s=>s.replace(/[\s-]/g,'').toLowerCase(),pretty=s=>s.match(/.{1,4}/g).join('-');
+function context(g,r){return {lab:true,account:g.owner,vault:g.folder,app:'sync272',record:r}}
+async function pack(key,g,r,data){
+ const x=await sealRecord(key,context(g,r),1,JSON.stringify(data));return {iv:b64(x.iv),ct:b64(x.ciphertext)}
+}
+async function unpack(key,g,r,x){return JSON.parse(await openRecord(key,context(g,r),{epoch:1,iv:un(x.iv),ciphertext:un(x.ct)}))}
+const recoveryKey=async text=>{assert(/^[a-f0-9]{32}$/.test(text),'復旧コードは32桁です');return aes(Uint8Array.from(text.match(/../g),x=>parseInt(x,16)))};
+const fName=id=>'PERSONAL-SYNC-272-'+id,fields='id,name,parents,shared,ownedByMe,trashed,mimeType,appProperties,version,md5Checksum';
+function drive(call){
+ const ids=async n=>{const x=(await call(api+'/generateIds?count='+n+'&space=drive&type=files')).ids;assert(x.length===n&&x.every(validId)&&new Set(x).size===n);return x};
+ const verify=(x,g,isFolder=false)=>{
+  assert(validId(x.id)&&x.ownedByMe===true&&x.shared===false&&x.trashed===false&&x.appProperties?.sync272===g.site&&(isFolder?x.id===g.folder&&x.name===fName(g.site)&&x.mimeType===folderType:x.parents?.length===1&&x.parents[0]===g.folder&&x.mimeType==='application/json'),'保存先が不一致、または共有中です。操作を停止しました')
+ };
+ async function check(g){assert(validId(g.folder));verify(await call(api+'/'+g.folder+'?fields='+fields),g,true)}
+ async function read(g,id,name){
+  assert(validId(id));const meta=await call(api+'/'+id+'?fields='+fields);verify(meta,g);assert(meta.name===name);
+  return call(api+'/'+id+'?alt=media')
+ }
+ async function list(site,parent){
+  assert(/^[0-9a-f]{12}$/.test(site)&&(!parent||validId(parent)),'グループ番号を確認してください');
+  let q="trashed=false and appProperties has { key='sync272' and value='"+site+"' } and "+(parent?"'"+parent+"' in parents":"name='"+fName(site)+"' and mimeType='"+folderType+"'");
+  const x=await call(api+'?spaces=drive&pageSize=100&fields=nextPageToken,incompleteSearch,files('+fields+')&q='+encodeURIComponent(q));
+  assert(!x.nextPageToken&&!x.incompleteSearch&&x.files.length<90,'一覧の確認不可または検証上限です。追加を停止してください');return x.files
+ }
+ async function put(g,id,name,obj){
+  assert(validId(id));const meta={id,name,mimeType:obj?'application/json':folderType,appProperties:{sync272:g.site}};
+  let path=api+'?fields=id',type='application/json',body=JSON.stringify(meta);
+  if(obj){
+   await check(g);meta.parents=[g.folder];const b='s'+crypto.randomUUID();type='multipart/related; boundary='+b;path='/upload'+api+'?uploadType=multipart&fields=id';
+   body='--'+b+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+'\r\n--'+b+'\r\nContent-Type: application/json\r\n\r\n'+JSON.stringify(obj)+'\r\n--'+b+'--\r\n';
+  }
+  try{const res=await call(path,{method:'POST',headers:{'Content-Type':type},body});assert(res.id===id)}
+  catch(e){if(e.message!=='結果不明')throw e}
+  if(obj)assert(canonical(await read(g,id,name))===canonical(obj),'作成済みの内容と不一致です。再送せず確認してください');else await check(g)
+ }
+ return {put,read,ids,check,list};
+}
+const pin=(g,role,pub)=>code([g.site,role,pub].join('|'));
+async function createGroup(d,owner,recovery,total=0){
+ const {priv,pub}=await pair(),[folder,header,phone,pad,stop]=await d.ids(5);
+ const seed=rand(),raw=b64(seed),key=await aes(seed),local=await newSealingKey();
+ const h={owner,folder,header,pub,slots:{iPhone:phone,iPad:pad},stop};
+ const site=await code(canonical(h)),g={...h,site};
+ const backup=await pack(await recoveryKey(recovery),g,'backup',raw);
+ const baseCount=await pack(key,g,'initial',total);
+ const wrapped=await pack(local,g,'local',raw);
+ await d.put(g,folder,fName(site));await d.put(g,header,'start.json',{h,backup,baseCount});
+ return {...g,role:'PC',priv,local,wrapped,key,initial:total,seen:[],approved:{}}
+}
+async function lookup(d,owner,site){
+ const roots=await d.list(site);assert(roots.length===1,'グループが見つかりません。番号とアカウントを確認してください');
+ const g={owner,site,folder:roots[0].id};await d.check(g);
+ const list=await d.list(site,g.folder),entries=list.filter(x=>x.name==='start.json');assert(entries.length===1,'初期情報が未反映です。少し待ってください');
+ const {h,backup,baseCount}=await d.read(g,entries[0].id,'start.json');
+ assert(await code(canonical(h))===site&&h.owner===owner&&h.folder===g.folder&&h.header===entries[0].id&&[h.stop,h.slots.iPhone,h.slots.iPad].every(validId),'グループ情報が一致しません');
+ return {...h,site,backup,baseCount}
+}
+async function refresh(d,g,delta=false){
+ await d.check(g);const rows=await d.list(g.site,g.folder);
+ const by=id=>rows.find(x=>x.id===id);
+ if(by(g.stop))return {closed:true};
+ assert(by(g.header)&&!g.seen?.some(id=>!by(id)),'前回の履歴が揃っていません。追加せず再確認してください');
+ if(g.role!=='PC')assert(by(g.slots[g.role]),'端末の承認が確認できません');
+ const events=rows.filter(x=>x.name==='tick.json');
+ let total=g.initial;const stamps=[];
+ assert(Number.isSafeInteger(total)&&total>=0);
+ for(const x of events){
+  const stamp=d.fake?null:stampOf(x,g);
+  const before=g.stamps?.find(t=>t.split(':')[0]===x.id);
+  if(before&&stamp)assert(before===stamp,'確認済みの記録が変わりました。追加を停止してください');
+  if(stamp)stamps.push(stamp);
+  if(delta&&stamp&&stamp===before&&g.seen.includes(x.id)){total++;continue}
+  const obj=await d.read(g,x.id,x.name);
+  const data=await unpack(g.key,g,x.id,obj);
+  assert(roles.includes(data.role)&&data.step===1);total++;
+ }
+ return {...await fetchPrefs(d,g,rows,delta),total,stamps,seen:events.map(x=>x.id),rows}
+}
+async function requestDevice(d,h,role){
+ assert(roles.slice(1).includes(role));const list=await d.list(h.site,h.folder);
+ assert(!list.some(x=>[h.stop,h.slots[role]].includes(x.id)),'終了済み、または登録済みです。PCで確認してください');
+ const {priv,pub}=await pair(),id=(await d.ids(1))[0];
+ await d.put(h,id,'request-'+role+'.json',{role,pub});
+ return {...h,role,priv,ownPub:pub,number:await pin(h,role,pub),waiting:true}
+}
+async function approve(d,g,role,number){
+ assert(g.role==='PC'&&roles.slice(1).includes(role)&&/^[a-f0-9]{12}$/.test(number),'照合番号12桁を確認してください');
+ const {rows}=await refresh(d,g);assert(rows&&!rows.some(x=>x.id===g.slots[role]),'グループ終了または登録済みです');
+ const hits=[];
+ for(const x of rows.filter(x=>x.name==='request-'+role+'.json')){
+  const a=await d.read(g,x.id,x.name);
+  if(a.role===role&&await pin(g,role,a.pub)===number)hits.push(a.pub)
+ }
+ assert(hits.length===1,'申請が一致しません。本人の画面で照合番号を確認してください');
+ const key=await link(g.priv,hits[0]),raw=await unpack(g.local,g,'local',g.wrapped);
+ const box=await pack(key,g,'grant-'+role,raw);
+ await d.put(g,g.slots[role],'grant-'+role+'.json',box)
+}
+async function accept(d,h){
+ const rows=await d.list(h.site,h.folder);
+ assert(!rows.some(x=>x.id===h.stop),'終了済みのグループです');
+ assert(rows.some(x=>x.id===h.slots[h.role]),'未承認です。PCで承認後に再確認してください');
+ const x=await d.read(h,h.slots[h.role],'grant-'+h.role+'.json');
+ const raw=await unpack(await link(h.priv,h.pub),h,'grant-'+h.role,x);
+ const key=await aes(un(raw)),initial=await unpack(key,h,'initial',h.baseCount);
+ const {priv,backup,baseCount,ownPub,...rest}=h;return {...rest,waiting:false,key,initial,seen:[]}
+}
+async function recover(d,owner,site,secret){
+ const h=await lookup(d,owner,site),raw=await unpack(await recoveryKey(secret),h,'backup',h.backup);
+ const key=await aes(un(raw)),initial=await unpack(key,h,'initial',h.baseCount);
+ return {...h,key,initial,role:'PC',seen:[],recovering:true}
+}
+async function tick(d,g,save){
+ if(g.pending)throw Error('送信結果を先に確認してください');const r=await refresh(d,g);assert(!r.closed,'グループの状態を確認してください');
+ assert(r.rows.length<85,'検証の上限です。追加せず鍵を切り替えてください');const [id]=await d.ids(1),box=await pack(g.key,g,id,{role:g.role,step:1});
+ await save({...g,pending:id,seen:r.seen});await d.put(g,id,'tick.json',box);
+ return {...g,pending:id,seen:r.seen}
+}
+function fake(){
+ const files=new Map();let n=0;
+ return {fake:true,files,ids:async k=>Array.from({length:k},()=>('demo_'+ ++n)),put:async(g,id,name,obj)=>{assert(!files.has(id));files.set(id,{id,name,site:g.site,parent:obj?g.folder:null,obj})},read:async(g,id,name)=>{const f=files.get(id);assert(f.name===name);return f.obj},list:async(site,parent=null)=>Array.from(files.values()).filter(x=>x.site===site&&parent===x.parent),check:async g=>assert(files.has(g.folder))}
+}
+async function tests(pass){
+ const d=fake(),s=hex(rand()),a='demo',pc=await createGroup(d,a,s),h=await lookup(d,a,pc.site);
+ const deny=async(f)=>{let denied=false;try{await f()}catch{denied=true}assert(denied)};
+ const p=await requestDevice(d,h,'iPhone'),i=await requestDevice(d,h,'iPad'),other=await requestDevice(d,h,'iPhone');
+ await deny(()=>accept(d,p));pass('承認前の復号を拒否');
+ await deny(()=>approve(d,pc,'iPhone','000000000000'));pass('照合番号の間違いを拒否');
+ await approve(d,pc,'iPhone',p.number);await approve(d,pc,'iPad',i.number);
+ const phone=await accept(d,p),pad=await accept(d,i);await deny(()=>accept(d,other));pass('承認した２台だけに鍵を配布');
+ let pending;
+ for(const g of [pc,phone,pad])await tick(d,g,async x=>{pending=x});
+ for(const g of [pc,phone,pad])assert((await refresh(d,g)).total===3);pass('３台の変更を合算');
+ await deny(()=>tick(d,pending,async()=>{}));pass('未確定の送信を繰り返さない');
+ const file=d.files.get(pending.pending),v=file.obj;file.obj={...v,ct:b64(rand())};
+ await deny(()=>refresh(d,phone));file.obj=v;pass('暗号文の改変を検出');
+ await deny(()=>lookup(d,'other',pc.site));pass('別アカウントを拒否');
+ await deny(()=>recover(d,a,pc.site,hex(rand())));const restored=await recover(d,a,pc.site,s);assert((await refresh(d,restored)).total===3);pass('復旧コードと内容を照合');
+ const next=await createGroup(d,a,hex(rand()),3);await d.put(pc,pc.stop,'closed.json',{closed:true});
+ await deny(()=>tick(d,phone,async()=>{}));await deny(()=>unpack(next.key,pc,pending.pending,v));assert((await refresh(d,next)).total===3);pass('旧グループの停止と鍵の切替');
+ const db=await openDB();const k=crypto.randomUUID();try{await store(db,k,phone.key);const key=await load(db,k);assert(!key.extractable&&(await unpack(key,pc,pending.pending,v)).step===1);pass('端末内の鍵を保存して読戻し')}finally{await store(db,k,null);db.close()}
+}
+async function call(path,o={}){
+ assert(token&&live&&controller&&!controller.signal.aborted,'未接続');
+ const local=new AbortController(),parent=controller.signal,stop=()=>local.abort();
+ parent.addEventListener('abort',stop);const timer=setTimeout(stop,16000);
+ try{
+  const r=await fetch(base+path,{...o,headers:{...o.headers,Authorization:'Bearer '+token},redirect:'error',cache:'no-store',credentials:'omit',signal:local.signal});
+  if(!r.ok)throw Error('HTTP '+r.status);
+  return await r.json()
+ }catch(e){if(/^HTTP [45]\d\d$/.test(e.message)&&!/^HTTP (5|409|408)/.test(e.message))throw e;throw Error('結果不明')}
+ finally{clearTimeout(timer);parent.removeEventListener('abort',stop)}
+}
+function openDB(){
+ return new Promise((yes,no)=>{const r=indexedDB.open('personal-sync-link-272',1);r.onupgradeneeded=()=>r.result.createObjectStore('keys');r.onsuccess=()=>yes(r.result);r.onerror=()=>no(r.error);r.onblocked=()=>no(Error('別タブを閉じてください'))})
+}
+function tx(db,mode,f){return new Promise((yes,no)=>{const t=db.transaction('keys',mode),r=f(t.objectStore('keys'));t.oncomplete=()=>yes(r.result);t.onabort=()=>no(t.error)})}
+const load=(db,k)=>tx(db,'readonly',s=>s.get(k)),store=(db,k,v)=>tx(db,'readwrite',s=>v?s.put(v,k):s.delete(k));
+let token='',serial=0,controller,owner='',db,timer,passed=false,busy=false,version=0;
+const zone=$('area'),hint=$('hint');
+function say(s,bad=false){$('msg').textContent=s;$('msg').className=bad?'bad':''}
+// Only read from Drive. Never invoke an enrollment, rotation or upload from a timer.
+const activeGroup=g=>Boolean(g?.key&&!g.waiting&&!g.closed&&!g.old&&roles.includes(g.role));
+const canPoll=(g,visible,online,idle,connected)=>!!(activeGroup(g)&&g.auto===true&&visible&&online&&idle&&connected);
+function stampOf(x,g){
+ assert(x.ownedByMe===true&&x.shared===false&&x.trashed===false&&x.parents?.length===1&&x.parents[0]===g.folder&&x.appProperties?.sync272===g.site&&x.mimeType==='application/json','検証用ファイルの保存先や共有状態が変わりました');
+ return x.version&&x.md5Checksum?[x.id,String(x.version),x.md5Checksum].join(':'):null
+}
+function scheduleTests(pass){
+ const g={role:'iPhone',key:{},auto:true},ok=(x,...args)=>canPoll(x,...args);
+ assert(ok(g,true,true,true,true)&&![null,{...g,waiting:true},{...g,closed:true},{...g,auto:false},{...g,old:{}}].some(x=>ok(x,true,true,true,true)));pass('未登録・終了済み・OFFを除外');
+ for(let i=0;i<4;i++){const flags=[true,true,true,true];flags[i]=false;assert(!ok(g,...flags))}pass('非表示・通信断・処理中・切断中を除外');
+ const x={id:'demo',version:'1',md5Checksum:'test',parents:['demo'],appProperties:{sync272:'demo'},ownedByMe:true,shared:false,trashed:false,mimeType:'application/json'},v={folder:'demo',site:'demo'};
+ assert(stampOf(x,v)!==stampOf({...x,version:'2'},v)&&stampOf({...x,version:null},v)===null);pass('履歴の変更と確認情報の欠落を検出');
+ let stopped=false;try{stampOf({...x,shared:true},v)}catch{stopped=true}assert(stopped);pass('共有された記録で自動照合を停止');
+}
+let current=null,pollTimer,awayTimer,hiddenAt=0,expiresAt=0,paused=false,reading=false,attempts=0;
+const every=30000,awayLimit=90000;
+const autoOn=()=>activeGroup(current)&&current.auto===true&&!!$('auto');
+function cancelPoll(){clearTimeout(pollTimer)}
+function autoState(s){if($('autoState'))$('autoState').textContent=s}
+function schedule(delay=every){
+ cancelPoll();if(!autoOn()||!token||paused||document.hidden)return;
+ if(!navigator.onLine){autoState('通信待ち · 復帰後に再確認');return}
+ pollTimer=setTimeout(poll,delay)
+}
+function poll(){
+ if(!autoOn()||paused)return;
+ if(Date.now()>=expiresAt){reset('認証期限です。アカウントを選び直してください');return}
+ const typing=[...zone.querySelectorAll('input')].some(i=>i===document.activeElement||i.value);
+ if(!canPoll(current,!document.hidden,navigator.onLine,!busy&&!typing,token)){
+  if(typing)autoState('入力中 · 照合を一時停止');schedule(4000);return
+ }
+ execute(update,true)
+}
+function statusUI(b,g){
+ const card=ui('div','','syncCard');
+ const label=ui('b',g.auto?'自動同期 ON':'自動同期 OFF','autoLabel');
+ card.append(label,ui('p',g.auto?'表示中に30秒ごとに確認。画面を離れると一時停止し、90秒で切断します。':'ONにすると、このブラウザで再接続した際にも自動で最新を確認します。','autoHelp'));
+ card.append(ui('output',g.auto?'次の照合を待っています':'手動で確認できます','autoState'));
+ click(card,'auto',g.auto?'自動同期をOFF':'自動同期をON',async(d,v,save)=>{
+  const on=!v.auto;paused=false;attempts=0;
+  await save({...v,auto:on});say(on?'自動同期を開始しました':'自動同期を停止しました');
+  if(on&&navigator.onLine)await update(d,{...v,auto:true},save)
+ },!!g.auto);
+ b.append(card);
+}
+function autoError(e,background){
+ if(e.message==='HTTP 401'){reset('認証期限です。アカウントを選び直してください');return}
+ if(autoOn()&&(background||!navigator.onLine||current.pending||current.prefPending)){
+  if(!navigator.onLine||e.message==='結果不明'||e.message==='HTTP 429'||e.message.startsWith('別のタブが処理中')||e.message.startsWith('送信結果が未反映')){
+   attempts++;autoState('通信待ち · 自動で再確認します');say('確認を保留中。変更は自動で再送しません。',true);return
+  }
+  paused=true;autoState('安全停止 · 最新を確認してください')
+ }
+ say(describe(e),true)
+}
+function resumePoll(){
+ if(document.hidden||!token)return;
+ clearTimeout(awayTimer);
+ if((hiddenAt&&Date.now()-hiddenAt>=awayLimit)||Date.now()>=expiresAt){reset('安全のため切断しました。アカウントを再選択してください');return}
+ hiddenAt=0;if(autoOn()&&!paused)schedule(350)
+}
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden){resumePoll();return}
+ cancelPoll();
+ if(!token)return;
+ if(!autoOn()||(busy&&!reading)){reset('画面を離れたため切断しました。再接続して最新を確認してください');return}
+ hiddenAt=Date.now();autoState('画面を離れたため一時停止');
+ clearTimeout(awayTimer);awayTimer=setTimeout(()=>reset('90秒経過したため切断しました。再接続してください'),awayLimit)
+});
+window.addEventListener('online',resumePoll);
+window.addEventListener('offline',()=>{cancelPoll();if(autoOn())autoState('通信待ち · 復帰後に再確認')});
+
+// Multi-value registers. Each change names only the versions of that field seen by its author.
+const mockApps={day:'カレンダー',note:'ノート',time:'タイマー'};
+const defaults={order:Object.keys(mockApps),day:false,note:false,time:false,theme:'夜空'};
+const names={order:'表示順',...mockApps,theme:'カードの色'};
+const themes=['夜空','若葉','夕焼け'];
+const fields274=Object.keys(defaults),prefName='settings-274.json';
+const same=(a,b)=>canonical(a)===canonical(b);
+function checkValue(k,x){
+ assert(fields274.includes(k)&&(k==='theme'?themes.includes(x):k==='order'?Array.isArray(x)&&same([...x].sort(),[...defaults.order].sort()):typeof x==='boolean'),'設定の形式が不正です。変更を停止しました')
+}
+function validateChange(a){
+ assert(a?.v===274&&roles.includes(a.role)&&a.changes&&Object.keys(a.changes).length>0,'設定の版または送信元を確認してください');
+ for(const [k,p] of Object.entries(a.changes)){
+  checkValue(k,p?.value);assert(Array.isArray(p.parents)&&p.parents.length<=90&&p.parents.every(validId)&&new Set(p.parents).size===p.parents.length,'変更元の情報が不正です')
+ }
+}
+function merge(log){
+ const heads={},values={},conflicts={};
+ const ids=Object.keys(log).sort();for(const id of ids){assert(validId(id));validateChange(log[id])}
+ for(const k of fields274){
+  const keys=ids.filter(id=>Object.hasOwn(log[id].changes,k)),tips=new Set(keys),done=new Set(),path=new Set();
+  function visit(id){
+   if(done.has(id))return;
+   assert(!path.has(id)&&keys.includes(id),'変更の履歴が揃っていません。再確認してください');
+   path.add(id);
+   for(const prev of log[id].changes[k].parents){tips.delete(prev);visit(prev)}
+   path.delete(id);done.add(id)
+  }
+  keys.forEach(visit);heads[k]=[...tips];
+  const options=heads[k].map(id=>({role:log[id].role,value:log[id].changes[k].value}));
+  if(options.some(o=>!same(o.value,options[0].value)))conflicts[k]=options;
+  else values[k]=options.length?options[0].value:defaults[k]
+ }
+ return {heads,values,conflicts}
+}
+const hasConflict=p=>Object.keys(p.conflicts).length>0;
+function change(role,base,k,value){
+ checkValue(k,value);return {v:274,role,changes:{[k]:{parents:base.heads[k],value}}}
+}
+async function fetchPrefs(d,g,rows,delta){
+ const log=Object.create(null),hashes=Object.create(null),stamps=Object.create(null);
+ for(const x of rows.filter(x=>x.name===prefName)){
+  assert(validId(x.id)&&!Object.hasOwn(log,x.id),'重複した設定です');
+  const tag=d.fake?null:stampOf(x,g);stamps[x.id]=tag;
+  const known=Object.hasOwn(g.prefLog||{},x.id);
+  if(known&&tag&&g.prefTags?.[x.id])assert(tag===g.prefTags[x.id],'設定履歴の差し替えを検出しました');
+  if(delta&&known&&tag&&tag===g.prefTags?.[x.id]){
+   log[x.id]=g.prefLog[x.id];hashes[x.id]=g.prefHashes[x.id];continue
+  }
+  const box=await d.read(g,x.id,prefName);
+  hashes[x.id]=await sha(canonical(box));
+  if(known)assert(g.prefHashes?.[x.id]===hashes[x.id],'設定の内容が変更されています');
+  log[x.id]=await unpack(g.key,g,'p274-'+x.id,box)
+ }
+ assert(Object.keys(g.prefLog||{}).every(id=>Object.hasOwn(log,id)),'前回の設定履歴が不足しています。変更を保留しました');
+ return {prefLog:log,prefTags:stamps,prefHashes:hashes,prefs:merge(log)}
+}
+async function writePref(d,g,save,k,value,base,resolving=false){
+ assert(!g.pending&&!g.prefPending,'送信結果を先に確認してください');
+ const r=await refresh(d,g,true);assert(!r.closed&&r.rows.length<85,'グループが終了したか検証上限に達しました');
+ const p=r.prefs;
+ if((resolving&&!same(p.heads[k],base.heads[k]))||(!resolving&&hasConflict(p))){
+  await update(d,g,save);throw Error('他の変更があります。最新の候補を確認してください')
+ }
+ if(!resolving&&same(p.values[k],value)){await update(d,g,save);return}
+ const [id]=await d.ids(1);
+ const entry=change(g.role,base,k,value);
+ const box=await pack(g.key,g,'p274-'+id,entry);
+ const next={...g,prefPending:id,prefExpected:await sha(canonical(box)),prefLog:r.prefLog,prefTags:r.prefTags,prefHashes:r.prefHashes,prefs:p};
+ await save(next);await d.put(g,id,prefName,box);
+ await update(d,next,save)
+}
+async function snapshotPrefs(d,g,p){
+ if(!p||same(p.values,defaults))return;
+ assert(!hasConflict(p),'競合を解決してから切り替えてください');
+ const [id]=await d.ids(1),changes={};
+ for(const k of fields274)changes[k]={value:p.values[k],parents:[]};
+ await d.put(g,id,prefName,await pack(g.key,g,'p274-'+id,{v:274,role:'PC',changes}));
+ const fresh=await refresh(d,g);
+ assert(same(fresh.prefs.values,p.values),'新しい保存先の設定を確認できません')
+}
+function describeValue(k,v){return k==='order'?v.map(i=>mockApps[i]).join(' → '):k==='theme'?v:v?'お気に入り ON':'お気に入り OFF'}
+function prefsPanel(g){
+ const b=box('架空アプリの設定');b.id='prefs';
+ if(!g.prefs){b.append(ui('p','前版から引き継ぎました。設定を読み込むと編集できます。'));click(b,'readPrefs','設定を読み込む',update);return}
+ const p=g.prefs,v=p.values;
+ b.append(ui('small','検証専用　/　母艦の登録内容は変更しません'));
+ if(g.pending||g.prefPending){b.append(ui('p','送信結果を確認中です。再送せず「最新を確認」を押してください。'));return}
+ if(hasConflict(p)){
+  const c=ui('div','','conflicts');b.append(c);c.append(ui('h3','競合 · どちらも残しています'),ui('p','他の端末と変更が重なりました。採用する内容を選んでください。'));
+  for(const [k,options] of Object.entries(p.conflicts)){
+   c.append(ui('b',names[k]));
+   options.forEach(({role,value},i)=>{
+    const text=role+'　'+describeValue(k,value);
+    click(c,'pick-'+k+'-'+i,text,async(d,x,save)=>{
+     if(!confirm('全端末で次の案を採用しますか？\\n'+text))return say('選択を中止しました。両案を保持しています');
+     await writePref(d,x,save,k,value,p,true)
+    },true)
+   })
+  }
+  return
+ }
+ b.append(ui('p','★ と矢印で変更。押すたびに暗号化して送信します。'));
+ const list=ui('div','','apps274');list.dataset.tone=themes.indexOf(v.theme);b.append(list);
+ function modify(parent,id,text,key,value,title){
+  click(parent,id,text,(d,x,save)=>writePref(d,x,save,key,value,p),true);
+  const e=parent.lastChild;e.setAttribute('aria-label',title);e.title=title;return e
+ }
+ v.order.forEach((id,i)=>{
+  const row=ui('div');row.className='row274';row.dataset.app=id;const name=mockApps[id];row.append(ui('span',name));
+  const star=modify(row,'fav-'+id,v[id]?'★':'☆',id,!v[id],name+'のお気に入り');star.setAttribute('aria-pressed',String(v[id]));
+  for(const n of [-1,1]){
+   if(i+n<0||i+n>2){row.append(ui('span',''));continue}
+   const order=[...v.order];[order[i],order[i+n]]=[order[i+n],order[i]];
+   modify(row,(n<0?'up-':'down-')+id,n<0?'↑':'↓','order',order,name+(n<0?'を上へ':'を下へ'))
+  }
+  list.append(row)
+ });
+ const colors=ui('div');colors.className='tones';b.append(ui('p','カードの色'),colors);
+ for(const [i,t] of themes.entries()){
+  if(t===v.theme){colors.append(ui('b','✓ '+t,'activeTone'));continue}
+  modify(colors,'tone'+i,t,'theme',t,t+'に変更')
+ }
+}
+async function prefTests(pass){
+ const base=merge({}),a=change('PC',base,'order',['note','day','time']),b=change('iPhone',base,'day',true);
+ const l={testA:a,testB:b},m=merge(l);
+ assert(m.values.day&&m.values.order[0]==='note'&&!hasConflict(m));pass('並び順とお気に入りを両方保持');
+ assert(same(m,merge({testB:b,testA:a})));pass('受信順が違っても同じ結果');
+ const c=change('iPad',base,'theme','若葉'),d=change('PC',base,'theme','夕焼け'),both={...l,testC:c,testD:d},conf=merge(both);
+ assert(conf.conflicts.theme.length===2&&!Object.hasOwn(conf.values,'theme'));pass('同じ項目の異なる案は保留');
+ const resolved=merge({...both,testE:change('PC',conf,'theme','若葉')});
+ assert(resolved.values.theme==='若葉'&&resolved.values.day&&!hasConflict(resolved));pass('選択した案と他項目を保持');
+ assert(!hasConflict(merge({testC:c,testD:c})));pass('同じ変更を重ねても競合なし');
+ let rejected=0;for(const input of [{testE:change('PC',conf,'theme','夜空')},{testZ:change('PC',{heads:{theme:['testZ']}},'theme','夜空')}])try{merge(input)}catch{rejected++}
+ assert(rejected===2);pass('欠けた履歴・循環した履歴を拒否');
+ const mock=fake(),pc=await createGroup(mock,'lab',hex(rand()),4);
+ await snapshotPrefs(mock,pc,m);const r=await refresh(mock,pc);
+ assert(r.total===4&&same(r.prefs.values,m.values));pass('暗号化保存・読戻しと４件の維持');
+ const removed=Object.keys(r.prefLog)[0];mock.files.delete(removed);let stopped=false;
+ try{await refresh(mock,{...pc,prefLog:r.prefLog})}catch{stopped=true}assert(stopped);pass('確認済みの設定が消えたら停止')
+}
+
+function reset(s){
+ cancelPoll();clearTimeout(awayTimer);current=null;hiddenAt=expiresAt=attempts=0;reading=paused=false;zone.inert=false;
+ ++serial;clearTimeout(timer);controller?.abort();token='';owner='';db?.close();db=null;busy=false;zone.replaceChildren();
+ $('account').textContent='本人のアカウントで接続';$('test').disabled=false;$('end').disabled=true;$('auth').disabled=!live||!passed;say(s)
+}
+function block(v){busy=v;zone.inert=v;zone.querySelectorAll('button').forEach(x=>x.disabled=v)}
+const ui=(tag,txt='',id='')=>{const e=document.createElement(tag);e.textContent=txt;if(id)e.id=id;return e};
+function box(label){const b=ui('section');b.append(ui('h2',label));zone.append(b);return b}
+function input(b,label,id,secret=false){const e=ui('input','',id);e.type=secret?'password':'text';e.autocomplete='off';e.spellcheck=false;e.autocapitalize='off';const l=ui('label',label);l.append(e);b.append(l);return e}
+function click(b,id,label,f,second=false){
+ const x=ui('button',label,id);if(second)x.className='secondary';b.append(x);x.onclick=()=>execute(f)
+}
+const describe=e=>{
+ const m=String(e?.message);
+ if(e?.code==='STOP_HASH')return '鍵・復旧コード・内容が一致しません。番号を確認してください。';
+ if(/^HTTP 401/.test(m))return '認証が切れました。切断後、同じアカウントを選択してください。';
+ if(/^HTTP/.test(m)||m==='結果不明')return m+'。送信済みの場合があります。再送せず、接続し直して確認してください。';
+ return /[ぁ-龠]/.test(m)?m:'安全のため停止しました。ブラウザの保存設定と通信を確認してください。'
+};
+async function execute(fn,background=false){
+ if(busy||!token)return;
+ if(Date.now()>=expiresAt){reset('期限切れ。再接続してください');return}
+ cancelPoll();reading=background;block(true);if(background)autoState('自動照合中…');else say('確認中…');const id=serial,rev=version,key=owner,tab=db;
+ const guard=()=>assert(id===serial&&token&&!document.hidden,'画面を開き直してください');
+ const d=drive(async(...args)=>{guard();if(background)assert(!args[1]||!args[1].method,'自動処理での書き込みを停止しました');const r=await call(...args);guard();return r});
+ try{
+  await navigator.locks.request('ps272-'+key,{ifAvailable:true},async lock=>{
+   assert(lock,'別のタブが処理中です。完了後に再確認してください');guard();let g=await load(tab,key);guard();
+   if(rev!==(g?.version||0)){render(g);throw Error('別タブで変更されました。状態を確認してやり直してください')}
+   const save=async v=>{guard();if(v)v={...v,version:(g?.version||0)+1};await store(tab,key,v);guard();g=v;
+    const focused=document.activeElement?.id,top=$('prefs')?.getBoundingClientRect().top;
+    render(v);
+    if(top!==undefined&&top<innerHeight&&$('prefs'))scrollBy(0,$('prefs').getBoundingClientRect().top-top);
+    if(focused&&$(focused)&&!background)$(focused).focus({preventScroll:true})};
+   if(background)assert(activeGroup(g)&&g.auto===true,'登録状態が変わりました。再接続してください');
+   await fn(d,g,save,guard,background);
+   if(fn===update){paused=false;attempts=0}
+  })
+ }catch(e){if(id===serial&&!(background&&document.hidden))autoError(e,background)}finally{if(id===serial){reading=false;block(false);schedule(Math.min(120000,every*2**Math.min(2,attempts)))}}
+}
+async function update(d,g,save,guard,background=false){
+ const r=await refresh(d,g,background);
+ if(r.closed){await save({...g,closed:true});say('旧グループは終了しました');return}
+ if(g.pending)assert(r.seen.includes(g.pending),'送信結果が未反映です。再送せず、少し待って最新を確認してください');
+ if(g.prefPending)assert(r.prefHashes[g.prefPending]===g.prefExpected,'送信結果が未反映です。再送せず、少し待って最新を確認してください');
+ const approved={};for(const name of roles.slice(1))approved[name]=r.rows.some(x=>x.id===g.slots[name]);
+ await save({...g,prefPending:null,prefExpected:null,prefs:r.prefs,prefTags:r.prefTags,prefLog:r.prefLog,prefHashes:r.prefHashes,approved,stamps:r.stamps,total:r.total,seen:r.seen,pending:null,at:Date.now()});if(hasConflict(r.prefs))say('設定が競合しています。採用する案を確認してください',true);else say((background?'自動照合完了':'照合完了')+' · '+r.total+' 件 / 設定も確認済み')
+}
+function prepare(previous){
+ if(previous)assert(!hasConflict(previous.prefs),'先に設定の競合を解決してください');
+ zone.replaceChildren();const s=hex(rand()),b=box(previous?'新しい鍵で引き継ぐ':'PCでグループを作成');
+ b.append(ui('p','復旧コードを紙などに控えてください。再表示できません。写真やチャットで共有しないでください。'),ui('strong',pretty(s),'secret'));
+ if(previous)b.append(ui('p','他の端末での操作を止めてください。現在の合計 '+previous.total+' 件を新グループに引き継ぎ、旧グループを終了します。旧端末の再承認が必要です。'));
+ const l=ui('label',''),c=ui('input','','consent');c.type='checkbox';l.append(c,' 復旧コードを控えました。自分のDriveに検証用フォルダと暗号化した初期情報を作成します。');b.append(l);
+ click(b,'create','作成して照合',async(d,g,save,guard)=>{
+  assert(c.checked,'復旧コードを控えてチェックを入れてください');
+  if(previous){const r=await refresh(d,previous);assert(!r.closed&&r.total===previous.total&&same(previous.prefs,r.prefs),'件数が変わりました。再確認してください')}
+  const next=await createGroup(d,owner,s,previous?.total||0);await snapshotPrefs(d,next,previous?.prefs);
+  await save({...next,total:next.initial,old:previous?{site:previous.site,folder:previous.folder,stop:previous.stop,header:previous.header,expected:previous.seen,settings:previous.prefs.heads,allPrefs:previous.allPrefs}:null});
+  if(previous){await closeOld(d,{...next,total:next.initial,old:{site:previous.site,folder:previous.folder,stop:previous.stop,header:previous.header,expected:previous.seen,settings:previous.prefs.heads,allPrefs:previous.allPrefs}},save)}
+  else say('作成完了。復旧用にグループ番号も控えてください。')
+ });
+ click(b,'cancel','戻る',async(d,g)=>{render(g);say('作成を中止しました')},true);say('復旧コードは本人だけで保管してください')
+}
+async function closeOld(d,g,save){
+ const o=g.old;await d.check(o);const list=await d.list(o.site,o.folder);
+ if(o.settings){
+   const ids=Object.values(o.settings).flat();assert(ids.every(id=>list.some(x=>x.name===prefName&&x.id===id))&&list.filter(x=>x.name===prefName).every(x=>o.allPrefs.includes(x.id)),'旧グループの設定変更を検出しました。両方を残して停止中です')
+ }
+ const ticks=list.filter(x=>x.name==='tick.json');
+ assert(ticks.length===o.expected.length&&ticks.every(x=>o.expected.includes(x.id)),'旧グループで変更を検出しました。両方を残して停止中です');
+ if(!list.some(x=>x.id===o.stop))await d.put(o,o.stop,'closed.json',{closed:true});
+ const x=await d.read(o,o.stop,'closed.json');assert(x.closed===true);
+ await save({...g,old:null});say('切替完了。新しい番号を控えて、手元の端末だけ再承認してください。')
+}
+function render(g,unlock=false){
+ current=g;
+ version=g?.version||0;zone.replaceChildren();
+ if(!g){
+  if(!unlock){
+   const note=box('このブラウザに登録がありません');
+   note.append(ui('p','登録済みの方は再申請せず、最初に使ったブラウザと同じGoogleアカウントを確認してください。iPhone・iPadではこの画面を閉じ、いつものSafariの通常タブで開いてください。'));
+   const address=ui('input','','address');address.readOnly=true;address.value=location.origin+location.pathname+'?v=2.7.3';address.setAttribute('aria-label','Safari用URL');note.append(address);
+   click(note,'copyURL','Safari用URLをコピー',async()=>{try{await navigator.clipboard.writeText(address.value);say('URLをコピーしました。Safariに貼り付けてください')}catch{address.select();say('上のURLを長押ししてコピーしてください')}},true);
+   const ack=ui('input','','newBrowser');ack.type='checkbox';const l=ui('label','');l.append(ack,' 初めての登録・復旧で、今後もこのブラウザを使用します。');note.append(l);
+   click(note,'newSetup','新規登録・復旧の手順へ',async()=>{assert(ack.checked,'登録済みなら、元のブラウザをお使いください');render(g,true);say('新規登録・復旧')},true);return
+  }
+  const b=box('この端末の役割');click(b,'pc','PCで新規作成',async()=>prepare(null));
+  const m=box('iPhone・iPadから申請');const group=input(m,'PCに表示されたグループ番号','group');
+  m.append(ui('p','申請すると、検証用フォルダにこの端末の公開鍵と端末の種類を保存します。'));
+  for(const name of roles.slice(1))click(m,name,name+' で申請',async(d,v,save)=>{
+   const h=await lookup(d,owner,clean(group.value));await save(await requestDevice(d,h,name));say('申請済み。PCで照合番号を入力してください')
+  },true);
+  const a=box('管理PCを紛失した場合');const site=input(a,'旧グループ番号','site'),secret=input(a,'旧復旧コード','recovery',true);
+  click(a,'restore','復旧コードから引き継ぐ',async d=>{
+   const prev=await recover(d,owner,clean(site.value),clean(secret.value));const r=await refresh(d,prev);assert(!r.closed,'旧グループは終了済みです');prepare({...prev,total:r.total,seen:r.seen,prefs:r.prefs,allPrefs:Object.keys(r.prefLog)})
+  },true);return
+ }
+ const b=box(g.role+'　·　'+(g.closed?'終了済み':g.waiting?'承認待ち':'検証グループ'));
+ b.append(ui('p','グループ番号 · 復旧にも使用'),ui('strong',pretty(g.site),'siteCode'));
+ if(g.closed||g.waiting){
+  if(g.waiting&&!g.closed){b.append(ui('p','PCに入力する照合番号'),ui('strong',pretty(g.number),'number'));
+   click(b,'accept','承認を確認',async(d,v,save)=>{
+    const list=await d.list(v.site,v.folder);if(list.some(x=>x.id===v.stop)){await save({...v,closed:true});say('旧グループは終了しました');return}
+    const x=await accept(d,v);await update(d,x,save)
+   })
+  }
+  click(b,'leave',g.closed?'新グループの申請へ':'申請を取り消す',async(d,v,save)=>{
+   if(!confirm('このブラウザの旧登録・申請用の鍵を消します。Drive上の記録は残ります。続けますか？'))return say('中止しました');
+   await save(null);say('この端末の以前の鍵を破棄しました')
+  },true);return
+ }
+ if(g.old){b.append(ui('p','旧グループの終了を確認するまで送信は保留です。'));click(b,'closeOld','終了処理を確認',closeOld);return}
+ b.id='syncInfo';b.append(ui('strong',(g.total??g.initial)+' 件','meter'),ui('p',g.at?'前回照合　'+new Date(g.at).toLocaleString('ja-JP'):'検証用の共有カウント'));
+ statusUI(b,g);
+ click(b,'refresh','最新を確認',update,true);
+ prefsPanel(g);
+ if(g.pending||g.prefPending)b.append(ui('p','送信結果を確認中。再送せず「最新を確認」を押してください。'));
+ else click(b,'tick','＋１を送信',async(d,v,save)=>{
+   try{await update(d,await tick(d,v,save),save)}catch(e){
+    if(e.message==='グループの状態を確認してください')return update(d,v,save);
+    throw e
+   }
+  });
+ if(g.role==='PC'&&!g.pending&&!g.prefPending){
+  for(const name of roles.slice(1)){
+   const m=box(name);
+   if(g.approved?.[name]){m.append(ui('p','承認済み'));continue}
+   const n=input(m,'本人の端末に表示された照合番号','pin'+name);
+   click(m,'grant'+name,'この'+name+'を承認',async(d,v,save)=>{
+    await approve(d,v,name,clean(n.value));await save({...v,approved:{...v.approved,[name]:true}});say(name+'を承認しました。端末で「承認を確認」を押してください。')
+   })
+  }
+  const m=box('紛失・機種変更');click(m,'rotate','鍵を切り替える',async(d,v)=>{
+   const r=await refresh(d,v);assert(!r.closed,'グループは終了しました');prepare({...v,seen:r.seen,total:r.total,prefs:r.prefs,allPrefs:Object.keys(r.prefLog)})
+  },true)
+ }
+}
+hint.textContent=live?'自動テスト後に本人のアカウントを選択してください。':'ローカルでは自動テストのみ。鍵の保持にはテストサイトを使います。';
+$('test').onclick=async()=>{
+ $('test').disabled=$('auth').disabled=true;$('items').replaceChildren();$('result').textContent='確認しています…';passed=false;
+ try{
+  assert(navigator.locks&&crypto.subtle,'保存機能を利用できません');
+  const pass=name=>$('items').append(ui('li','合格　'+name));await tests(pass);scheduleTests(pass);await prefTests(pass);assert($('items').childElementCount===22);
+  passed=true;$('result').textContent='22 / 22 合格 · 架空データのみ';$('auth').disabled=!live;say(live?'端末の確認完了。認証に進めます':'模擬試験が完了しました');$('test').textContent='再テスト';if(live&&!window.google?.accounts?.oauth2)$('auth').click()
+ }catch(e){say(describe(e),true);$('result').textContent='中止 · PCのChromeまたはSafariの通常タブで再確認してください'}
+ finally{$('test').disabled=false}
+};
+$('end').onclick=()=>reset('切断しました。端末の鍵は保持しています。');
+$('auth').onclick=()=>{
+ if(!live||!passed||busy)return;
+ busy=true;const id=++serial;$('test').disabled=$('auth').disabled=true;$('end').disabled=false;
+ const fail=()=>{if(id===serial)reset('認証または端末の読込を中止。通信・保存設定を確認してください。')};
+ if(!window.google?.accounts?.oauth2){
+  say('認証を準備中…');const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';
+  s.onload=()=>{if(id===serial){reset('アカウントを選択してください');$('auth').textContent='Googleアカウントを選ぶ'}};s.onerror=fail;
+  timer=setTimeout(fail,20000);document.head.append(s);return
+ }
+ say('認証待ち…');controller=new AbortController();timer=setTimeout(fail,120000);
+ try{google.accounts.oauth2.initTokenClient({client_id:'522224768325-479f0ucm7bjvm6fs8gab4bo4d9936t3h.apps.googleusercontent.com',scope,include_granted_scopes:false,error_callback:fail,callback:async r=>{
+  if(id!==serial)return;
+  try{
+   assert(!r.error&&r.access_token&&Number(r.expires_in)>60&&r.scope?.split(' ').includes(scope));token=r.access_token;
+   expiresAt=Date.now()+Math.min(900000,(Number(r.expires_in)-30)*1000);clearTimeout(timer);timer=setTimeout(()=>{if(id===serial)reset('期限切れ。再接続してください')},Math.min(900000,(Number(r.expires_in)-30)*1000));
+   const {user}=await call('/drive/v3/about?fields=user(emailAddress,permissionId)');assert(user.emailAddress&&user.permissionId);
+   const key=await sha('lab272-'+user.permissionId);const tab=await openDB(),g=await load(tab,key);
+   if(id!==serial){tab.close();return}
+   db=tab;owner=key;busy=false;$('account').textContent=user.emailAddress;render(g);say('接続済み · '+(g?'端末の登録を読み込みました':'端末を選んでください'));zone.scrollIntoView();schedule(400)
+  }catch{fail()}
+ }}).requestAccessToken({prompt:'select_account'})}catch{fail()}
+};
+addEventListener('pagehide',()=>reset('再接続してください'));
+if(live)$('test').click();
+})();</script></body></html>
