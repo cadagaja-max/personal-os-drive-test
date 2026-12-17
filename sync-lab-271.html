@@ -1,0 +1,187 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yPgGahgy6/yYoQlWpVKgXqsoygabim4oOhCCrnT9yg8=' https://accounts.google.com/gsi/client; connect-src https://www.googleapis.com https://accounts.google.com; style-src 'unsafe-inline' https://accounts.google.com; frame-src https://accounts.google.com; img-src data:; base-uri 'none'; form-action 'none'"><title>PERSONAL OS · DRIVE LAB v2.7.1</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c172b;color:#eef4ff;font:16px/1.7 system-ui,sans-serif}main{width:min(100%,740px);margin:auto;padding:28px 16px 70px}header,section,details{margin-bottom:18px}header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;letter-spacing:2px;font-weight:900}small,b,summary{color:#92c0ff}small{letter-spacing:1px;font-weight:700}section,details{border-radius:18px;border:1px solid #2c415e;padding:clamp(16px,4vw,26px);background:#15253d}h1,h2{line-height:1.4;margin:6px 0;font-size:23px}h2{font-size:19px}p{margin:10px 0;color:#bacbe2}button,summary,label{cursor:pointer}button{border:1px solid #5688ce;background:#2765bd;color:white;padding:12px 16px;font:inherit;font-weight:700;min-height:48px;border-radius:12px;margin:6px 5px 6px 0}button:active{transform:scale(.97)}button:disabled{opacity:.45;cursor:default}button.secondary{background:transparent}input{height:22px;width:22px;flex:none}label{display:flex;gap:10px;margin:12px 0}output{display:block;overflow-wrap:anywhere;color:#93e6cc;font-weight:bold;margin-top:10px}output.bad{color:#ffb3a8}#who{overflow-wrap:anywhere}ul{padding-left:21px;margin:8px 0}li{margin:5px 0}a{color:#9cc7ff}summary{font-weight:700}summary:focus-visible,button:focus-visible{outline:3px solid #ffe397}@media(max-width:500px){button{width:100%;margin-right:0}h1{font-size:21px}}
+</style></head><body><main><header>PERSONAL OS <small>DRIVE LAB　v2.7.1</small></header>
+<section><small>01　端末内で確認</small><h1>暗号化と読み戻し</h1><p>架空のメモを暗号化し、保存後に元の内容に戻せるか確認します。ここではGoogle Driveを使いません。</p>
+<button id="test">自動テスト開始</button><output id="result" role="status">準備完了</output><ul id="items"></ul></section>
+<section><small>02　任意の接続試験</small><h2>Google Driveで試す</h2><p id="hint">自動テスト合格後、テスト用サイトでのみ利用できます。</p><button id="auth" disabled>Googleアカウントを選ぶ</button><button class="secondary" id="end" disabled>切断</button><p id="who"></p>
+<div id="controls" hidden><label><input type="checkbox" id="agree">表示中の自分のアカウントに、非共有のテストフォルダ１つと架空データ１件を新規作成します。</label><button id="send" disabled>保存して読み戻す</button></div>
+<output id="state" role="status"></output><p id="where"></p></section>
+<details><summary>使い方と片付け方</summary><p>① 自動テストを実行。② テスト用サイトでGoogle認証後、アカウントを確認してチェック。③ 保存して読み戻します。接続権限は drive.file です。既存のファイルは検索・更新しません。</p><p>鍵はこの試験の間だけ使います。後からの復号や他端末との同期はできません。結果が不明でも自動再送しません。再試験前にマイドライブで画面のフォルダ名を確認してください。</p><p>試験後は表示された専用フォルダの中身を確認して、不要なら自分でゴミ箱へ。切断はこの画面の認証情報のみ破棄します。結果を共有する際はアカウント名を隠してください。</p></details></main>
+<script>'use strict';
+(()=>{
+/** Portable PERSONAL SYNC laboratory model. No network, browser storage or credentials. */
+const FORMAT='personal-sync-lab-1';
+const ID=/^[A-Za-z0-9_-]{1,100}$/;
+const HEX=/^[a-f0-9]{64}$/;
+const MAX_BYTES=8*1024*1024, MAX_NODES=1000, MAX_PARENTS=2;
+const MAX_GRAPH_BYTES=64*1024*1024, MAX_SAFETY_BYTES=16*1024*1024, MAX_SAFETY=100;
+const utf8=new TextEncoder();
+const clone=x=>structuredClone(x);
+class SyncError extends Error {
+  constructor(code, message=code){ super(message); this.name='SyncError'; this.code=code; }
+}
+function require(ok,code,message){if(!ok)throw new SyncError(code,message);}
+const cmp=(a,b)=>a<b?-1:a>b?1:0;
+const badKey=new Set(['__proto__','prototype','constructor']);
+function canonical(x, depth=0){
+  require(depth<=64,'STOP_DATA','JSON階層が上限を超えています');
+  if(x===null||typeof x==='boolean'||typeof x==='string')return JSON.stringify(x);
+  if(typeof x==='number'){require(Number.isFinite(x),'STOP_DATA');return JSON.stringify(x);}
+  if(Array.isArray(x)){require(Object.keys(x).length===x.length,'STOP_DATA');return '['+Array.from(x,y=>canonical(y,depth+1)).join(',')+']';}
+  require(x&&typeof x==='object'&&[Object.prototype,null].includes(Object.getPrototypeOf(x)),'STOP_DATA');
+  const keys=Object.keys(x).sort(cmp);
+  require(keys.every(k=>!badKey.has(k)),'STOP_DATA');
+  return '{'+keys.map(k=>JSON.stringify(k)+':'+canonical(x[k],depth+1)).join(',')+'}';
+}
+
+const subtle=crypto.subtle;
+const aad=(ctx,epoch)=>utf8.encode(canonical(['personal-sync-sealed-lab-v1',ctx,epoch]));
+function valid(ctx,epoch){
+ require(ctx?.lab===true&&['account','app','vault','record'].every(k=>typeof ctx[k]==='string'&&ctx[k].length>0&&ctx[k].length<=100),'STOP_DATA');
+ require(Number.isSafeInteger(epoch)&&epoch>0,'STOP_DATA');
+}
+const newSealingKey=()=>subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+async function sealRecord(key,ctx,epoch,raw){
+ valid(ctx,epoch);require(typeof raw==='string'&&raw.length<=MAX_BYTES,'STOP_LIMIT');
+ const bytes=utf8.encode(raw);require(bytes.length<=MAX_BYTES,'STOP_LIMIT');
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const sealed=await subtle.encrypt({name:'AES-GCM',iv,additionalData:aad(ctx,epoch),tagLength:128},key,bytes);
+ return {epoch,iv,ciphertext:new Uint8Array(sealed)};
+}
+async function openRecord(key,ctx,box){
+ valid(ctx,box?.epoch);
+ require(box.iv instanceof Uint8Array&&box.iv.length===12&&box.ciphertext instanceof Uint8Array&&box.ciphertext.length>=16&&box.ciphertext.length<=MAX_BYTES+16,'STOP_DATA');
+ try{
+  const plain=await subtle.decrypt({name:'AES-GCM',iv:box.iv,additionalData:aad(ctx,box.epoch),tagLength:128},key,box.ciphertext);
+  return new TextDecoder('utf-8',{fatal:true}).decode(plain);
+ }catch{require(false,'STOP_HASH','暗号化された記録の確認に失敗しました');}
+}
+
+const $=id=>document.getElementById(id),base='https://www.googleapis.com',scope=base+'/auth/drive.file',api='/drive/v3/files',folderType='application/vnd.google-apps.folder';
+const live=location.origin==='https://cadagaja-max.github.io'&&location.pathname==='/personal-os-drive-test/sync-lab-271.html'&&top===self;
+const assert=(ok,msg='照合失敗')=>{if(!ok)throw Error(msg)};
+const validId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{5,160}$/.test(id);
+const fixture=()=>JSON.stringify({schema:1,lab:true,title:'架空メモ',amount:271});
+const encode=a=>btoa(String.fromCharCode(...a)),decode=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0));
+const fields='id,name,parents,mimeType,ownedByMe,trashed,shared,appProperties';
+async function probe(call,folderName){
+ const {ids}=await call(api+'/generateIds?count=2&space=drive&type=files');
+ assert(ids?.length===2&&ids.every(validId)&&ids[0]!==ids[1]);
+ const [folder,record]=ids,tag=crypto.randomUUID(),props={lab271:tag};
+ const f={id:folder,name:folderName,mimeType:folderType,appProperties:props};
+ const d={id:record,name:'sample-271.json',mimeType:'application/json',parents:[folder],appProperties:props};
+ const ctx={lab:true,account:'session',vault:folder,app:'personal-sync-lab',record};
+ const key=await newSealingKey(),raw=fixture(),box=await sealRecord(key,ctx,1,raw);
+ const payload=JSON.stringify({epoch:1,iv:encode(box.iv),ciphertext:encode(box.ciphertext)});
+ async function verify(meta){
+  const x=await call(api+'/'+meta.id+'?fields='+fields);
+  assert(x.id===meta.id&&x.name===meta.name&&x.mimeType===meta.mimeType&&x.shared===false&&x.ownedByMe===true&&x.trashed===false&&x.appProperties?.lab271===tag&&(!meta.parents||(x.parents?.length===1&&x.parents[0]===folder)),'安全確認で停止');
+ }
+ async function create(meta,body,type,url){
+  try{const x=await call(url,{method:'POST',headers:{'Content-Type':type},body});assert(x.id===meta.id)}
+  catch(e){if(e.message!=='結果不明')throw e}
+  await verify(meta);
+ }
+ await create(f,JSON.stringify(f),'application/json',api+'?fields=id');
+ const boundary='lab'+crypto.randomUUID();
+ const body='--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(d)+'\r\n--'+boundary+'\r\nContent-Type: application/json\r\n\r\n'+payload+'\r\n--'+boundary+'--\r\n';
+ await create(d,body,'multipart/related; boundary='+boundary,'/upload'+api+'?uploadType=multipart&fields=id');
+ await verify(f);
+ const r=await call(api+'/'+record+'?alt=media');
+ const plain=await openRecord(key,ctx,{epoch:r.epoch,iv:decode(r.iv),ciphertext:decode(r.ciphertext)});
+ assert(plain===raw&&r.epoch===1,'復号失敗');
+}
+function model(fault){
+ const files=new Map();let posts=0,media;
+ async function call(path,opts){
+  if(path.includes('/generateIds'))return {ids:['folderA','sampleB']};
+  if(opts){
+   posts++;let obj;
+   if(path.startsWith('/upload')){
+    const parts=opts.body.split('--'+opts.headers['Content-Type'].split('boundary=')[1]);
+    obj=JSON.parse(parts[1].split('\r\n\r\n')[1]);media=JSON.parse(parts[2].split('\r\n\r\n')[1]);
+    assert(!opts.body.includes('架空メモ')&&obj.parents[0]==='folderA');
+    if(fault==='tamper')media.ciphertext=(media.ciphertext[0]==='A'?'B':'A')+media.ciphertext.slice(1);
+   }else obj=JSON.parse(opts.body);
+   files.set(obj.id,{...obj,ownedByMe:true,shared:fault==='shared',trashed:false});
+   if(fault==='lost')throw Error('結果不明');
+   return {id:obj.id};
+  }
+  if(path.endsWith('alt=media'))return media;
+  if(fault==='offline')throw Error('通信断');
+  const v=files.get(path.split('?')[0].split('/').pop());
+  if(fault==='parent'&&v.parents)v.parents=['other'];
+  return v;
+ }
+ return {call,count:()=>posts};
+}
+async function tests(){
+ for(const [id,label,want,n] of [['ok','暗号化・保存・復号','',2],['shared','共有フォルダへの保存を停止','安全確認で停止',1],['parent','保存先の不一致を検出','安全確認で停止',2],['tamper','暗号文の変更を検出','STOP_HASH',2],['lost','応答消失後に重複作成を防止','',2],['offline','通信断で次の送信を停止','通信断',1]]){
+  const m=model(id);let err='';
+  try{await probe(m.call,'demo')}catch(e){err=e.code||e.message}
+  assert(err===want&&m.count()===n);
+  const li=document.createElement('li');li.textContent='合格　'+label;$('items').append(li);
+ }
+}
+let serial=0,token='',passed=false,started=false,pending=false,expiry,controller,waiting;
+function say(msg,bad=false){$('state').textContent=msg;$('state').className=bad?'bad':''}
+function reset(msg,bad=false){
+ serial++;clearTimeout(expiry);clearTimeout(waiting);controller?.abort();token='';pending=false;
+ $('who').textContent='';$('controls').hidden=true;$('agree').checked=false;$('send').disabled=true;$('end').disabled=true;$('auth').disabled=!live||!passed||started;$('test').disabled=false;say(msg,bad)
+}
+async function call(path,o={}){
+ assert(token&&live&&controller&&!controller.signal.aborted,'未接続');
+ const local=new AbortController(),parent=controller.signal,stop=()=>local.abort();
+ parent.addEventListener('abort',stop);const timer=setTimeout(stop,16000);
+ try{
+  const r=await fetch(base+path,{...o,headers:{...o.headers,Authorization:'Bearer '+token},redirect:'error',cache:'no-store',credentials:'omit',signal:local.signal});
+  if(!r.ok)throw Error('HTTP '+r.status);
+  return await r.json()
+ }catch(e){if(/^HTTP [45]\d\d$/.test(e.message)&&!/^HTTP (5|409|408)/.test(e.message))throw e;throw Error('結果不明')}
+ finally{clearTimeout(timer);parent.removeEventListener('abort',stop)}
+}
+if(!live)$('hint').textContent='ローカル版では接続を停止しています。上の６項目だけを実行できます。';
+$('test').onclick=async()=>{
+ if(pending)return;
+ passed=false;$('test').disabled=true;$('auth').disabled=true;$('items').replaceChildren();$('result').textContent='検証中…';
+ try{await tests();passed=true;$('result').textContent='6 / 6 合格 · 模擬試験';if(live&&!started){$('hint').textContent='自分のアカウントを選択してください。チェックするまで保存しません。';$('auth').disabled=false;$('auth').textContent='認証の準備'}}
+ catch{$('result').textContent='診断停止。最新のPC版Chromeで開き直してください。'}
+ finally{$('test').disabled=false}
+};
+$('end').onclick=()=>reset(started?'中断しました。作成済みの可能性があります。Driveで確認してください。':'切断しました。');
+$('agree').onchange=()=>{$('send').disabled=!$('agree').checked||started||!token};
+$('auth').onclick=()=>{
+ if(!live||!passed||pending||started)return;
+ pending=true;const id=++serial;$('auth').disabled=true;$('test').disabled=true;$('end').disabled=false;
+ if(!window.google?.accounts?.oauth2){
+  say('Google認証を準備中…');const s=document.createElement('script');
+  s.src='https://accounts.google.com/gsi/client';s.onload=()=>{if(id===serial){reset('準備完了。アカウントを選んでください。');$('auth').textContent='Googleアカウントを選ぶ'}};
+  s.onerror=()=>{if(id===serial)reset('認証を読み込めません。通信を確認してください。',true)};
+  waiting=setTimeout(()=>s.onerror(),18000);document.head.append(s);return
+ }
+ say('認証待ち…');controller=new AbortController();
+ const fail=()=>{if(id===serial)reset('認証中止または接続失敗。アカウントとサイトの許可を確認してください。',true)};
+ waiting=setTimeout(fail,120000);
+ try{google.accounts.oauth2.initTokenClient({client_id:'522224768325-479f0ucm7bjvm6fs8gab4bo4d9936t3h.apps.googleusercontent.com',scope,include_granted_scopes:false,error_callback:fail,callback:async r=>{
+  if(id!==serial)return;
+  try{
+   assert(!r.error&&r.access_token&&Number(r.expires_in)>60&&r.scope?.split(' ').includes(scope));
+   token=r.access_token;clearTimeout(waiting);expiry=setTimeout(()=>{if(id===serial)reset('認証期限切れ。作成状況を確認してください。',true)},Math.min(300000,(Number(r.expires_in)-30)*1000));
+   const info=await call('/drive/v3/about?fields=user(emailAddress)');
+   if(id!==serial)return;assert(info.user?.emailAddress);
+   $('who').textContent=info.user.emailAddress;$('controls').hidden=false;say('接続済み · 書き込み前');pending=false;
+  }catch{fail()}
+ }}).requestAccessToken({prompt:'select_account'})}catch{fail()}
+};
+$('send').onclick=async()=>{
+ if(!live||!passed||!token||pending||started||!$('agree').checked||$('controls').hidden)return;
+ const id=serial;pending=started=true;$('controls').hidden=true;$('send').disabled=true;say('新規作成と読み戻しを確認中…');
+ const name='PERSONAL-SYNC-LAB-'+crypto.randomUUID().slice(0,12);$('where').textContent='確認用フォルダ　'+name;
+ try{await probe(call,name);if(id===serial)reset('保存・復号・内容一致を確認しました。切断済みです。')}
+ catch(e){if(id===serial)reset((/^HTTP \d+$/.test(e.message)?e.message:e.code==='STOP_HASH'?'暗号文の不一致':e.message==='安全確認で停止'?e.message:'結果を確認できません')+'。切断済み。再送せずDriveで下の名前を確認してください。',true)}
+};
+addEventListener('pagehide',()=>reset(started?'終了。作成状況はDriveで確認してください。':'切断済み'));
+addEventListener('visibilitychange',()=>{if(document.hidden&&token)reset(started?'中断。作成状況はDriveで確認してください。':'再度アカウントを選択してください。')})
+})();
+</script></body></html>
