@@ -1,0 +1,325 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-a/KlcrB5mDJMV9z2mYDeoEPj0P0/rtuD4Swb08P5JeQ=' https://accounts.google.com/gsi/client; connect-src https://www.googleapis.com https://accounts.google.com; style-src 'unsafe-inline' https://accounts.google.com; frame-src https://accounts.google.com; img-src data:; base-uri 'none'; form-action 'none'"><title>PERSONAL OS · MERU VIEW LAB v0.3</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c172b;color:#eef4ff;font:16px/1.7 system-ui,sans-serif}main{width:min(100%,740px);margin:auto;padding:28px 16px 70px}header,section,details{margin-bottom:18px}header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;letter-spacing:2px;font-weight:900}small,b,summary{color:#92c0ff}small{letter-spacing:1px;font-weight:700}section,details{border-radius:18px;border:1px solid #2c415e;padding:clamp(16px,4vw,26px);background:#15253d}h1,h2{line-height:1.4;margin:6px 0;font-size:23px}h2{font-size:19px}p{margin:10px 0;color:#bacbe2}button,summary,label{cursor:pointer}button{border:1px solid #5688ce;background:#2765bd;color:white;padding:12px 16px;font:inherit;font-weight:700;min-height:48px;border-radius:12px;margin:6px 5px 6px 0}button:active{transform:scale(.97)}button:disabled{opacity:.45;cursor:default}button.secondary{background:transparent}input{height:22px;width:22px;flex:none}label{display:flex;gap:10px;margin:12px 0}output{display:block;overflow-wrap:anywhere;color:#93e6cc;font-weight:bold;margin-top:10px}output.bad{color:#ffb3a8}#who{overflow-wrap:anywhere}ul{padding-left:21px;margin:8px 0}li{margin:5px 0}a{color:#9cc7ff}summary{font-weight:700}summary:focus-visible,button:focus-visible{outline:3px solid #ffe397}@media(max-width:500px){button{width:100%;margin-right:0}h1{font-size:21px}}
+</style></head><body><main><header>PERSONAL OS <small>MERU VIEW LAB　v0.3</small></header>
+<section><small>01　端末内で確認</small><h1>販売明細の暗号化と読み戻し</h1><p>架空の販売３件・合計4,200円で模擬３環境を確認します。実際の明細やバックアップは読み込みません。</p>
+<button id="test">再テスト</button><output id="result" role="status">準備完了</output><details style="margin:12px 0 0;padding:10px"><summary>テストの内訳</summary><ul id="items"></ul></details></section>
+<section><small>02　任意の接続試験</small><h2>Google Driveで試す</h2><p id="hint">自動テスト合格後、テスト用サイトでのみ利用できます。</p><button id="auth" disabled>Googleアカウントを選ぶ</button><button class="secondary" id="end" disabled>切断</button><p id="who"></p>
+<div id="controls" hidden><p>保存後は自動切断します。完了までこの画面を開いたままにしてください。</p><label><input type="checkbox" id="agree">表示中の自分のアカウントに、非共有のテストフォルダ１つと架空の販売３件を暗号化したファイル１個を新規作成します。</label><button id="send" disabled>保存して読み戻す</button></div>
+<output id="state" role="status"></output><p id="where"></p></section>
+<details><summary>使い方と片付け方</summary><p>① 自動テストの合格を確認。② テスト用サイトでGoogle認証後、アカウントを確認してチェック。③ 保存して読み戻します。接続権限は drive.file です。この権限は試験フォルダ限定ではありません。このページでは既存ファイルの検索・更新・削除は行いません。</p><p>鍵はこの試験の間だけ使います。後からの復号や他端末との同期はできません。結果が不明でも自動再送しません。再試験前にマイドライブで画面のフォルダ名を確認してください。</p><p>試験後は表示された専用フォルダの中身を確認して、不要なら自分でゴミ箱へ。切断はこの画面の認証情報のみ破棄します。結果を共有する際はアカウント名を隠してください。</p></details></main>
+<script>'use strict';
+(()=>{
+const utf8=new TextEncoder();
+const clone=x=>structuredClone(x);
+class SyncError extends Error {
+  constructor(code, message=code){ super(message); this.name='SyncError'; this.code=code; }
+}
+function require(ok,code,message){if(!ok)throw new SyncError(code,message);}
+const cmp=(a,b)=>a<b?-1:a>b?1:0;
+const badKey=new Set(['__proto__','prototype','constructor']);
+function canonical(x, depth=0){
+  require(depth<=64,'STOP_DATA','JSON階層が上限を超えています');
+  if(x===null||typeof x==='boolean'||typeof x==='string')return JSON.stringify(x);
+  if(typeof x==='number'){require(Number.isFinite(x),'STOP_DATA');return JSON.stringify(x);}
+  if(Array.isArray(x)){require(Object.keys(x).length===x.length,'STOP_DATA');return '['+Array.from(x,y=>canonical(y,depth+1)).join(',')+']';}
+  require(x&&typeof x==='object'&&[Object.prototype,null].includes(Object.getPrototypeOf(x)),'STOP_DATA');
+  const keys=Object.keys(x).sort(cmp);
+  require(keys.every(k=>!badKey.has(k)),'STOP_DATA');
+  return '{'+keys.map(k=>JSON.stringify(k)+':'+canonical(x[k],depth+1)).join(',')+'}';
+}
+
+const subtle=crypto.subtle;
+const assert=(ok,msg='照合失敗')=>{if(!ok)throw Error(msg)};
+const validId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{5,160}$/.test(id);
+const roles=['PC','iPhone','iPad'],rand=()=>crypto.getRandomValues(new Uint8Array(16)),hex=a=>Array.from(a,n=>n.toString(16).padStart(2,'0')).join(''),b64=a=>btoa(String.fromCharCode(...a)),un=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0));
+const sha=async s=>hex(new Uint8Array(await subtle.digest('SHA-256',utf8.encode(s))));
+ const mobile=['iPhone','iPad'],marker='personal-os-devices-281',name='PERSONAL-OS-Devices',mismatch='端末の記録が一致しません。登録を止め、PCで確認してください。';
+ const algo={name:'ECDSA',namedCurve:'P-256'},sig={name:'ECDSA',hash:'SHA-256'};
+ const bytes=x=>utf8.encode(canonical(x)),digest=x=>sha(canonical(x));
+ async function keys(){
+  const k=await subtle.generateKey(algo,false,['sign','verify']);
+  return {priv:k.privateKey,pub:b64(new Uint8Array(await subtle.exportKey('raw',k.publicKey)))}
+ }
+ async function sign(k,data){return {data,proof:b64(new Uint8Array(await subtle.sign(sig,k.priv,bytes(data))))}}
+ async function trusted(pub,x){
+  const key=await subtle.importKey('raw',un(pub),algo,false,['verify']);
+  assert(await subtle.verify(sig,key,un(x.proof),bytes(x.data)),mismatch);
+  return x.data
+ }
+ const domain={name:'ECDH',namedCurve:'P-256'};
+ const rawkey=async()=>{const k=await subtle.generateKey(domain,false,['deriveKey']);return {priv:k.privateKey,point:b64(new Uint8Array(await subtle.exportKey('raw',k.publicKey)))}};
+ async function derive(priv,point){
+  const pub=await subtle.importKey('raw',un(point),domain,false,[]);
+  return subtle.deriveKey({name:'ECDH',public:pub},priv,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])
+ }
+ function encode(a){let s='';for(let i=0;i<a.length;i+=24576)s+=b64(a.subarray(i,i+24576));return s}
+ async function crypt(k,meta,plain){
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await subtle.encrypt({name:'AES-GCM',iv,additionalData:bytes(meta)},k,plain);
+  return {iv:b64(iv),ct:encode(new Uint8Array(ct))}
+ }
+ async function decrypt(k,meta,box){
+  return new Uint8Array(await subtle.decrypt({name:'AES-GCM',iv:un(box.iv),additionalData:bytes(meta)},k,un(box.ct)))
+ }
+ const aes=raw=>subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
+ async function seal(local,receivers,header,x){
+  const raw=bytes(x);assert(raw.length<=3200000,'設定が暗号化同期の上限3.2MBを超えています。端末の内容は保持しています。');
+  const tmp=await rawkey(),data=crypto.getRandomValues(new Uint8Array(32)),wrapped={};
+  try{
+   for(const role of roles)wrapped[role]=await crypt(await derive(tmp.priv,receivers[role]),[header,role],data);
+   return await sign(local,{header,ephemeral:tmp.point,wrapped,payload:await crypt(await aes(data),header,raw)})
+  }finally{data.fill(0)}
+ }
+const MG=(()=>{
+ const assert=(v,m)=>{if(!v)throw Error(m)};
+ const date=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s)&&Number.isFinite(Date.parse(s));
+ function summary(x){assert(x?.schema==='meru-stats-1'&&Array.isArray(x.records)&&x.records.length&&Array.isArray(x.trash)&&Array.isArray(x.logs)&&x.legacy&&typeof x.legacy==='object'&&!Array.isArray(x.legacy)&&typeof x.balance==='boolean'&&typeof x.legacyUntil==='string','MERU STATSの完全JSONが必要です');const ids=new Set();let total=0,sales=0;for(const r of [...x.records,...x.trash]){assert(r&&typeof r.id==='string'&&/^[-\w]+$/.test(r.id)&&!ids.has(r.id)&&date(r.date)&&typeof r.name==='string'&&r.name.trim()&&Number.isSafeInteger(r.amount)&&['sale','purchase','withdrawal','other'].includes(r.type)&&(r.type==='sale'?r.amount>0:r.amount!==0),'明細形式・IDが不正');ids.add(r.id)}for(const r of x.records)if(r.type==='sale'){sales++;total+=r.amount}assert(sales&&Number.isSafeInteger(total)&&Object.entries(x.legacy).every(([k,v])=>/^\d{4}-\d{2}$/.test(k)&&Number.isSafeInteger(v)&&v>=0)&&x.logs.every(l=>l&&typeof l.at==='string'&&Array.isArray(l.ids)&&l.ids.every(i=>typeof i==='string'))&&x.trash.every(r=>Number.isFinite(r.deleted))&&(x.anchor==null||date(x.anchor.date)&&Number.isSafeInteger(x.anchor.amount)&&x.anchor.amount>=0)&&(x.opening==null||Number.isSafeInteger(x.opening)&&x.opening>=0),'空データまたは収支情報不正');return {count:x.records.length,total,sales}}
+return {summary}})();
+// Lab only. No network or storage. The host supplies the approved session and the current head.
+const MeruReader=(()=>{
+ const tag='meru-view-lab-1',stop='照合できません。表示を停止しました。';
+ function view(source){
+  const {sales,total}=MG.summary(source);
+  const rows=source.records.filter(r=>r.type==='sale').map(({date,name,amount})=>({date,name,amount})).sort((a,b)=>b.date.localeCompare(a.date));
+  for(const r of rows){
+   assert(r.name.length<=512&&new Date(r.date+'Z').toISOString().slice(0,16)===r.date,stop)
+  }
+  const compact={sales,total,rows};
+  assert(bytes(compact).length<=3200000,stop);
+  return compact
+ }
+ function check(x){
+  assert(x?.rows?.length&&Array.isArray(x.rows),stop);
+  const back=view({schema:'meru-stats-1',records:x.rows.map((r,i)=>({...r,id:'v'+i,type:'sale'})),trash:[],legacy:{},logs:[],balance:false,legacyUntil:''});
+  assert(canonical(x)===canonical(back),stop);return back
+ }
+ function allowed(s){
+  assert(s&&s.enabled&&roles.includes(s.local.role)&&s.local.owner===s.owner&&s.local.transfer.group===s.group&&s.group&&s.local.pub===s.senders[s.local.role]&&s.local.transfer.point===s.receivers[s.local.role],stop);
+  for(const list of [s.senders,s.receivers])assert(roles.every(r=>list[r])&&new Set(roles.map(r=>list[r])).size===3&&Object.keys(list).length===3,stop)
+ }
+ async function issue(s,source,head){
+  allowed(s);assert(s.local.role==='PC',stop);
+  const data=view(source);
+  const h={role:'PC',channel:tag,group:s.group,seq:(head?.seq||0)+1,prev:head?.hash||''};
+  const box=await seal(s.local,s.receivers,h,data);
+  allowed(s);return box
+ }
+ async function read(s,get,previous,guard){
+  allowed(s);const role=s.local.role,group=s.group;
+  const box=structuredClone(await get());
+  const h=box.data.header;
+  assert(h.channel===tag&&h.role==='PC'&&h.group===group&&Number.isSafeInteger(h.seq)&&h.seq>0,stop);
+  const hash=await digest(box);
+  const same=previous&&previous.seq===h.seq&&previous.hash===hash;
+  assert(same||(h.seq===(previous?.seq||0)+1&&h.prev===(previous?.hash||'')),stop);
+  const data=await trusted(s.senders.PC,box);
+  const secret=await decrypt(await derive(s.local.transfer.priv,data.ephemeral),[h,role],data.wrapped[role]);
+  try{
+   const result=check(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await decrypt(await aes(secret),h,data.payload))));
+   await guard();allowed(s);assert(s.local.role===role&&s.group===group,stop);
+   return {result,head:{seq:h.seq,hash}}
+  }finally{secret.fill(0)}
+ }
+ return {issue,read,view}
+})();
+
+function sample(extra=false){
+ const records=[['紅茶缶',1250],['木製トレー',2160],['文庫本セット',790],...(extra?[['ガラスの花瓶',1800]]:[])].map(([name,amount],i)=>({name,amount,type:'sale',date:'2026-12-'+(14+i)+'T12:30',id:'sample_'+i}));
+ records.push({id:'cost',name:'除外する購入',date:'2026-12-14T10:00',type:'purchase',amount:-200});
+ return {schema:'meru-stats-1',records,legacy:{'2025-06':100},balance:false,legacyUntil:'',logs:[],trash:[],opening:4321}
+}
+
+
+async function setup(){
+ const senders={},receivers={},sessions={},owner='lab',group=hex(rand());
+ for(const role of roles){
+  const local={...await keys(),transfer:{...await rawkey(),group},role,owner};
+  senders[role]=local.pub;receivers[role]=local.transfer.point;
+  sessions[role]={local,owner,group,senders,receivers,enabled:true}
+ }
+ return sessions
+}
+async function localTests(){
+ const s=await setup(),pc=s.PC,p=s.iPhone,raw=sample(),before=canonical(raw);
+ const first=await MeruReader.issue(pc,raw),noop=async()=>{};
+ const open=(a,b,last,g=noop)=>MeruReader.read(a,()=>b,last,g);
+ const results=[];
+ async function test(name,fn,block=false){
+  let passed=false;try{const result=await fn();passed=!block&&!!result}catch{passed=block}
+  results.push({name,passed})
+ }
+ const initial=await open(p,first),last=initial.head,second=await MeruReader.issue(pc,sample(true),last);
+ for(const role of roles)await test(role+' で３明細と金額が一致',async()=>canonical((await open(s[role],first)).result)===canonical(MeruReader.view(raw)));
+ await test('購入・繰越・履歴は対象外',()=>!/(除外する購入|opening|logs|legacy|sample_)/.test(canonical(initial.result))&&initial.result.total===4200);
+ await test('転送データに商品名を含めない',()=>!canonical(first).includes('紅茶缶'));
+ let reads=0;await test('未承認環境を拒否',()=>MeruReader.read(null,()=>{reads++;return first},null,noop),true);
+ await test('解除した環境を拒否',()=>MeruReader.read({...p,enabled:false},()=>{reads++;return first},null,noop),true);
+ await test('拒否した環境の明細取得は０回',()=>reads===0);
+ await test('別アカウントを拒否',()=>open({...p,owner:'unknown'},first),true);
+ await test('別の承認グループを拒否',()=>open({...p,group:'new'},first),true);
+ const fake=await rawkey();
+ await test('端末名が同じでも異なる秘密鍵を拒否',()=>open({...p,local:{...p.local,transfer:{...p.local.transfer,priv:fake.priv}}},first),true);
+ await test('PC以外からの発行を拒否',()=>MeruReader.issue(p,raw),true);
+ for(const [name,edit] of [['空の明細',a=>a.records=[]],['販売０件',a=>a.records=a.records.slice(-1)],['重複ID',a=>a.records[1].id=a.records[0].id],['不正な金額',a=>a.records[0].amount=-1],['存在しない日付',a=>a.records[0].date='2026-02-30T10:00']]){
+  const a=sample();edit(a);await test(name+'を拒否',()=>MeruReader.issue(pc,a),true)
+ }
+ const bad=clone(first);bad.data.payload.ct='A'+bad.data.payload.ct.slice(1)+'X';
+ await test('暗号文の改変を拒否',()=>open(p,bad),true);
+ await test('照合中の中断で表示を止める',()=>open(p,first,null,()=>{throw Error()}),true);
+ await test('同一記録の再読込で重複なし',async()=>(await open(p,first,last)).result.sales===3);
+ const next=await open(p,second,last);
+ await test('更新後は４件・６千円',()=>next.result.sales===4&&next.result.total===6000);
+ await test('古い世代への巻き戻しを拒否',()=>open(p,first,next.head),true);
+ await test('途中の世代が欠けたら停止',()=>open(p,second),true);
+ await test('同じ世代の差し替えを拒否',async()=>open(p,await MeruReader.issue(pc,raw),last),true);
+ await test('元の明細を変更しない',()=>before===canonical(raw));
+ return results
+}
+
+const $=id=>document.getElementById(id),base='https://www.googleapis.com',scope=base+'/auth/drive.file',api='/drive/v3/files',folderType='application/vnd.google-apps.folder';
+const live=location.origin==='https://cadagaja-max.github.io'&&location.pathname==='/personal-os-drive-test/meru-view-03.html'&&top===self;
+const fields='id,name,parents,mimeType,ownedByMe,trashed,shared,appProperties';
+async function probe(call,folderName){
+ const {ids}=await call(api+'/generateIds?count=2&space=drive&type=files');
+ assert(ids?.length===2&&ids.every(validId)&&ids[0]!==ids[1]);
+ const [folder,record]=ids,tag=crypto.randomUUID(),props={meruLab03:tag};
+ const f={id:folder,name:folderName,mimeType:folderType,appProperties:props};
+ const d={id:record,name:'sample-03.json',mimeType:'application/json',parents:[folder],appProperties:props};
+
+ const peers=await setup(),source=sample(),box=await MeruReader.issue(peers.PC,source);
+ const payload=JSON.stringify(box);
+ assert(!payload.includes('紅茶缶')&&!payload.includes('priv"')&&!payload.includes('"records"'));
+ async function verify(meta){
+  const x=await call(api+'/'+meta.id+'?fields='+fields);
+  assert(x.id===meta.id&&x.name===meta.name&&x.mimeType===meta.mimeType&&x.shared===false&&x.ownedByMe===true&&x.trashed===false&&x.appProperties?.meruLab03===tag&&(!meta.parents||(x.parents?.length===1&&x.parents[0]===folder)),'安全確認で停止');
+ }
+ async function create(meta,body,type,url){
+  try{const x=await call(url,{method:'POST',headers:{'Content-Type':type},body});assert(x.id===meta.id)}
+  catch(e){if(e.message!=='結果不明')throw e}
+  await verify(meta);
+ }
+ await create(f,JSON.stringify(f),'application/json',api+'?fields=id');
+ const boundary='lab'+crypto.randomUUID();
+ const body='--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(d)+'\r\n--'+boundary+'\r\nContent-Type: application/json\r\n\r\n'+payload+'\r\n--'+boundary+'--\r\n';
+ await create(d,body,'multipart/related; boundary='+boundary,'/upload'+api+'?uploadType=multipart&fields=id');
+ await verify(f);
+ const r=await call(api+'/'+record+'?alt=media');
+
+ await verify(d);await verify(f);
+ assert(canonical(r)===canonical(box),'内容不一致');
+ for(const role of roles){
+  const out=await MeruReader.read(peers[role],()=>r,null,()=>{});
+  assert(canonical(out.result)===canonical(MeruReader.view(source))&&out.result.sales===3&&out.result.total===4200,'復号失敗')
+ }
+}
+function model(fault){
+ const files=new Map();let posts=0,media;
+ async function call(path,opts){
+  if(path.includes('/generateIds'))return {ids:['folderA','sampleB']};
+  if(opts){
+   posts++;let obj;
+   if(path.startsWith('/upload')){
+    const parts=opts.body.split('--'+opts.headers['Content-Type'].split('boundary=')[1]);
+    obj=JSON.parse(parts[1].split('\r\n\r\n')[1]);media=JSON.parse(parts[2].split('\r\n\r\n')[1]);
+    assert(!opts.body.includes('紅茶缶')&&obj.parents[0]==='folderA');
+    if(fault==='tamper')media.data.payload.ct+='X';
+   }else obj=JSON.parse(opts.body);
+   files.set(obj.id,{...obj,shared:fault==='shared'||(fault==='sharedFile'&&posts===2),trashed:fault==='trash',ownedByMe:fault!=='foreign'});
+   if(fault==='lost')throw Error('結果不明');
+   return {id:obj.id};
+  }
+  if(path.endsWith('alt=media'))return media;
+  if(fault==='offline')throw Error('通信断');
+  const v=files.get(path.split('?')[0].split('/').pop());
+  if(fault==='label')v.appProperties={};if(fault==='parent'&&v.parents)v.parents=['other'];
+  return v;
+ }
+ return {call,count:()=>posts};
+}
+
+async function tests(){
+ const unit=await localTests();
+ const list=[
+ ['ok','架空販売３件を暗号化・保存・３環境で照合','',2],
+ ['shared','共有フォルダならファイル作成を中止','安全確認で停止',1],
+ ['sharedFile','共有ファイルを拒否','安全確認で停止',2],
+ ['trash','ゴミ箱のフォルダを拒否','安全確認で停止',1],
+ ['foreign','所有者の違いを拒否','安全確認で停止',1],
+ ['label','今回の識別情報がない場合に停止','安全確認で停止',1],
+ ['parent','親フォルダの不一致を拒否','安全確認で停止',2],
+ ['tamper','暗号文の差し替えを拒否','内容不一致',2],
+ ['lost','保存応答が届かない場合は同じIDを照会','',2],
+ ['offline','照会不能時は再送せず停止','通信断',1]];
+ for(const [id,name,want,n] of list){
+  const m=model(id);let err='';
+  try{await probe(m.call,'demo')}catch(e){err=e.message}
+  unit.push({name,passed:err===want&&m.count()===n})
+ }
+ for(const r of unit){
+  const li=document.createElement('li');li.textContent=(r.passed?'合格　':'停止　')+r.name;$('items').append(li)
+ }
+ assert(unit.length===35&&unit.every(x=>x.passed))
+}
+let serial=0,token='',passed=false,started=false,pending=false,expiry,controller,waiting;
+function say(msg,bad=false){$('state').textContent=msg;$('state').className=bad?'bad':''}
+function reset(msg,bad=false){
+ serial++;clearTimeout(expiry);clearTimeout(waiting);controller?.abort();token='';pending=false;
+ $('who').textContent='';$('controls').hidden=true;$('agree').checked=false;$('send').disabled=true;$('end').disabled=true;$('auth').disabled=!live||!passed||started;$('test').disabled=false;say(msg,bad)
+}
+async function call(path,o={}){
+ assert(token&&live&&controller&&!controller.signal.aborted,'未接続');
+ const local=new AbortController(),parent=controller.signal,stop=()=>local.abort();
+ parent.addEventListener('abort',stop);const timer=setTimeout(stop,16000);
+ try{
+  const r=await fetch(base+path,{...o,headers:{...o.headers,Authorization:'Bearer '+token},redirect:'error',cache:'no-store',credentials:'omit',signal:local.signal});
+  if(!r.ok)throw Error('HTTP '+r.status);
+  return await r.json()
+ }catch(e){if(/^HTTP [45]\d\d$/.test(e.message)&&!/^HTTP (5|409|408)/.test(e.message))throw e;throw Error('結果不明')}
+ finally{clearTimeout(timer);parent.removeEventListener('abort',stop)}
+}
+if(!live)$('hint').textContent='ローカル版では接続を停止しています。上の35項目だけを実行できます。';
+$('test').onclick=async()=>{
+ if(pending||token)return;
+ passed=false;$('test').disabled=true;$('auth').disabled=true;$('items').replaceChildren();$('result').textContent='検証中…';
+ try{await tests();passed=true;$('result').textContent='35 / 35 合格 · 模擬試験';if(live&&!started){$('hint').textContent='自分のアカウントを選択してください。チェックするまで保存しません。';$('auth').disabled=false;$('auth').textContent='認証の準備'}}
+ catch{$('result').textContent='診断停止。最新のPC版Chromeで開き直してください。'}
+ finally{$('test').disabled=false}
+};
+$('end').onclick=()=>reset(started?'中断しました。作成済みの可能性があります。Driveで確認してください。':'切断しました。');
+$('agree').onchange=()=>{$('send').disabled=!$('agree').checked||started||!token};
+$('auth').onclick=()=>{
+ if(!live||!passed||pending||started||token||document.hidden)return;
+ pending=true;const id=++serial;$('auth').disabled=true;$('test').disabled=true;$('end').disabled=false;
+ if(!window.google?.accounts?.oauth2){
+  say('Google認証を準備中…');const s=document.createElement('script');
+  s.src='https://accounts.google.com/gsi/client';s.onload=()=>{if(id===serial){reset('準備完了。アカウントを選んでください。');$('auth').textContent='Googleアカウントを選ぶ'}};
+  s.onerror=()=>{if(id===serial)reset('認証を読み込めません。通信を確認してください。',true)};
+  waiting=setTimeout(()=>s.onerror(),18000);document.head.append(s);return
+ }
+ say('認証待ち…');controller=new AbortController();
+ const fail=()=>{if(id===serial)reset('認証中止または接続失敗。アカウントとサイトの許可を確認してください。',true)};
+ waiting=setTimeout(fail,120000);
+ try{google.accounts.oauth2.initTokenClient({client_id:'522224768325-479f0ucm7bjvm6fs8gab4bo4d9936t3h.apps.googleusercontent.com',scope,include_granted_scopes:false,error_callback:fail,callback:async r=>{
+  if(id!==serial)return;
+  try{
+   assert(!r.error&&r.access_token&&Number(r.expires_in)>60&&r.scope?.split(' ').includes(scope));
+   token=r.access_token;clearTimeout(waiting);expiry=setTimeout(()=>{if(id===serial)reset('認証期限切れ。作成状況を確認してください。',true)},Math.min(300000,(Number(r.expires_in)-30)*1000));
+   const info=await call('/drive/v3/about?fields=user(emailAddress)');
+   if(id!==serial)return;assert(info.user?.emailAddress&&!document.hidden);
+   $('who').textContent=info.user.emailAddress;$('controls').hidden=false;say('接続済み · 書き込み前');pending=false;
+  }catch{fail()}
+ }}).requestAccessToken({prompt:'select_account'})}catch{fail()}
+};
+$('send').onclick=async()=>{
+ if(document.hidden||!live||!passed||!token||pending||started||!$('agree').checked||$('controls').hidden)return;
+ const id=serial;pending=started=true;$('controls').hidden=true;$('send').disabled=true;say('新規作成と読み戻しを確認中…');
+ const name='MERU-VIEW-LAB-'+crypto.randomUUID().slice(0,12);$('where').textContent='確認用フォルダ　'+name;
+ try{await probe((path,opts)=>{assert(id===serial&&!document.hidden&&token,'中断');return call(path,opts)},name);if(id===serial)reset('保存・復号・内容一致を確認しました。架空販売３件、4,200円、模擬３環境で一致。切断済みです。')}
+ catch(e){if(id===serial)reset((/^HTTP \d+$/.test(e.message)?e.message:e.code==='STOP_HASH'?'暗号文の不一致':e.message==='安全確認で停止'?e.message:'結果を確認できません')+'。切断済み。再送せずDriveで下の名前を確認してください。',true)}
+};
+addEventListener('pagehide',()=>reset(started?'終了。作成状況はDriveで確認してください。':'切断済み'));
+addEventListener('visibilitychange',()=>{if(document.hidden&&token)reset(started?'中断。作成状況はDriveで確認してください。':'再度アカウントを選択してください。')})
+$('test').click();
+})();
+</script></body></html>
